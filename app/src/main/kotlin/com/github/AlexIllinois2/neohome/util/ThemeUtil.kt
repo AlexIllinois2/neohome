@@ -66,6 +66,45 @@ fun produceApplicationThemeState(
 }
 
 @Composable
+fun produceIsLightSystemBarsState(
+    theme: Theme?,
+): State<Boolean?> {
+    val wallpaperManager = LocalWallpaperManager.current
+    val isSystemDarkTheme = isSystemInDarkTheme()
+
+    return produceState(
+        null,
+        theme,
+        wallpaperManager,
+        isSystemDarkTheme,
+    ) {
+        if (theme == null) {
+            value = null
+            return@produceState
+        }
+
+        wallpaperManager.getColorsChanged().collect { colorHints ->
+            value = if (colorHints != null) {
+                // 与桌面图标的文字颜色保持同一判断依据（hintSupportsDarkText），
+                // 而不是主题解析用的 hintSupportsDarkTheme——壁纸明暗和“能否压深色文字”
+                // 是两个不同的 hint，混用会导致状态栏图标与壁纸不匹配。
+                colorHints and wallpaperManager.hintSupportsDarkText != 0
+            } else {
+                when (theme) {
+                    Theme.Light -> false
+
+                    Theme.Dark -> true
+
+                    Theme.System,
+                    Theme.Wallpaper,
+                    -> isSystemDarkTheme
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun produceColorSchemeState(
     theme: Theme?,
     colorSource: ColorSource?,

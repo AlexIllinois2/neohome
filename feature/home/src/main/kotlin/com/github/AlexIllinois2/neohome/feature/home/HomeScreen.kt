@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -43,7 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
-import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.AlexIllinois2.neohome.domain.model.application.EblanApplicationInfoGroup
@@ -675,32 +673,6 @@ private fun Success(
         configuredTextColor = TextColor.System,
         theme = homeData.userData.generalSettings.theme,
     )
-
-    // 系统栏图标颜色跟随壁纸明暗，而不是系统主题；同时让传统三键导航栏保持透明。
-    DisposableEffect(
-        activity,
-        textColor,
-        homeData.userData.generalSettings.theme,
-        homeData.userData.generalSettings.systemBarsTheme,
-    ) {
-        val window = activity?.window ?: return@DisposableEffect onDispose {}
-
-        val insetsController = WindowCompat.getInsetsController(window, window.decorView)
-
-        val isLightSystemBars = textColor == TextColor.Dark
-
-        insetsController.isAppearanceLightStatusBars = isLightSystemBars
-        insetsController.isAppearanceLightNavigationBars = isLightSystemBars
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.isNavigationBarContrastEnforced = false
-        }
-
-        @Suppress("DEPRECATION")
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
-
-        onDispose {}
-    }
 
     AnimatedContent(
         modifier = modifier,

@@ -18,7 +18,10 @@
 package com.github.AlexIllinois2.neohome.activity.main
 
 import android.content.Intent
+import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -27,10 +30,13 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.rememberNavController
 import com.github.AlexIllinois2.neohome.activity.settings.SettingsActivity
@@ -64,9 +70,9 @@ import com.github.AlexIllinois2.neohome.ui.local.LocalSettings
 import com.github.AlexIllinois2.neohome.ui.local.LocalStatusBarManager
 import com.github.AlexIllinois2.neohome.ui.local.LocalUserManager
 import com.github.AlexIllinois2.neohome.ui.local.LocalWallpaperManager
-import com.github.AlexIllinois2.neohome.util.handleEdgeToEdge
 import com.github.AlexIllinois2.neohome.util.produceApplicationThemeState
 import com.github.AlexIllinois2.neohome.util.produceColorSchemeState
+import com.github.AlexIllinois2.neohome.util.produceIsLightSystemBarsState
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -155,6 +161,7 @@ class MainActivity : AppCompatActivity() {
                 )
 
                 MainContent(
+                    theme = generalSettings?.theme,
                     systemBarsTheme = applicationTheme?.systemBarsTheme,
                     colorScheme = colorScheme,
                 )
@@ -173,6 +180,7 @@ class MainActivity : AppCompatActivity() {
 
     @Composable
     private fun MainContent(
+        theme: Theme?,
         systemBarsTheme: Theme?,
         colorScheme: ColorScheme?,
     ) {
@@ -184,14 +192,62 @@ class MainActivity : AppCompatActivity() {
             }
 
             else -> {
-                val colorSchemeResolver = LocalMaterialColorSchemeResolver.current
                 val navController = rememberNavController()
 
-                SideEffect {
-                    handleEdgeToEdge(
-                        theme = systemBarsTheme,
-                        materialColorSchemeResolver = colorSchemeResolver,
-                    )
+                // 桌面的系统栏外观（图标明暗 + 导航栏透明）以壁纸为准，作为唯一事实来源。
+                // 之前这里用一个无 key 的 SideEffect 调 handleEdgeToEdge，每次重组都会
+                // 重新执行：Theme.System 时 enableEdgeToEdge() 的默认导航栏样式带约
+                // 90% 不透明的白色 scrim、图标明暗跟随系统深色模式，把壁纸驱动的
+                // 正确外观覆盖掉，造成“状态栏图标变黑、传统导航栏变不透明”的
+                // 间歇性沉浸失效。
+                val isLightSystemBars by produceIsLightSystemBarsState(
+                    theme = theme,
+                )
+
+                DisposableEffect(isLightSystemBars) {
+                    fun applySystemBars() {
+                        when (val isLight = isLightSystemBars) {
+                            null -> enableEdgeToEdge()
+
+                            else -> {
+                                // 亮色系统栏 = 深色图标；两种样式都用透明 scrim，
+                                // 传统三键导航栏保持透明沉浸。
+                                val style = if (isLight) {
+                                    SystemBarStyle.light(
+                                        scrim = Color.TRANSPARENT,
+                                        darkScrim = Color.TRANSPARENT,
+                                    )
+                                } else {
+                                    SystemBarStyle.dark(scrim = Color.TRANSPARENT)
+                                }
+
+                                enableEdgeToEdge(
+                                    statusBarStyle = style,
+                                    navigationBarStyle = style,
+                                )
+
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    window.isNavigationBarContrastEnforced = false
+                                }
+                            }
+                        }
+                    }
+
+                    applySystemBars()
+
+                    // 部分场景（从其他应用返回、壁纸切换过渡等）系统可能重置窗口的
+                    // 系统栏外观，回到桌面时重新申明一次。
+                    val lifecycleObserver = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            applySystemBars()
+                        }
+                    }
+
+                    lifecycle.addObserver(lifecycleObserver)
+
+                    onDispose {
+                        lifecycle.removeObserver(lifecycleObserver)
+                    }
                 }
 
                 MaterialTheme(colorScheme = colorScheme) {

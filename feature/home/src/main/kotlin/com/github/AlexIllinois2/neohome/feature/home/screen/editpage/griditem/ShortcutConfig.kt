@@ -119,6 +119,7 @@ internal fun ShortcutConfigGridItem(
             textAlign = TextAlign.Center,
             maxLines = maxLines,
             fontSize = gridItemSettings.textSize.sp,
+            lineHeight = (gridItemSettings.textSize * 1.2f).sp,
             overflow = TextOverflow.Ellipsis,
         )
     }

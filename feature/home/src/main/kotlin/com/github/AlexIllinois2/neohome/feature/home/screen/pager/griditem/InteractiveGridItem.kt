@@ -55,6 +55,7 @@ import com.github.AlexIllinois2.neohome.feature.home.component.gridItemSharedEle
 import com.github.AlexIllinois2.neohome.feature.home.component.whiteBox
 import com.github.AlexIllinois2.neohome.feature.home.model.Drag
 import com.github.AlexIllinois2.neohome.feature.home.model.SharedElementKey
+import com.github.AlexIllinois2.neohome.feature.home.util.getGridItemLabel
 import com.github.AlexIllinois2.neohome.feature.home.util.getGridItemTextColor
 import com.github.AlexIllinois2.neohome.feature.home.util.getHorizontalAlignment
 import com.github.AlexIllinois2.neohome.feature.home.util.getHorizontalArrangement

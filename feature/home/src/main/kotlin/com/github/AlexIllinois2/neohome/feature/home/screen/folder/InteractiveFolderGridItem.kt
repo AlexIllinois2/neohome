@@ -574,6 +574,7 @@ private fun InteractiveApplicationInfoGridItem(
             textAlign = TextAlign.Center,
             maxLines = maxLines,
             fontSize = gridItemSettings.textSize.sp,
+            lineHeight = (gridItemSettings.textSize * 1.2f).sp,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -778,6 +779,7 @@ private fun InteractiveShortcutInfoGridItem(
             textAlign = TextAlign.Center,
             maxLines = maxLines,
             fontSize = gridItemSettings.textSize.sp,
+            lineHeight = (gridItemSettings.textSize * 1.2f).sp,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -962,6 +964,7 @@ private fun InteractiveShortcutConfigGridItem(
             textAlign = TextAlign.Center,
             maxLines = maxLines,
             fontSize = gridItemSettings.textSize.sp,
+            lineHeight = (gridItemSettings.textSize * 1.2f).sp,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -1184,6 +1187,7 @@ private fun InteractiveNestedFolderGridItem(
             textAlign = TextAlign.Center,
             maxLines = maxLines,
             fontSize = gridItemSettings.textSize.sp,
+            lineHeight = (gridItemSettings.textSize * 1.2f).sp,
             overflow = TextOverflow.Ellipsis,
         )
     }

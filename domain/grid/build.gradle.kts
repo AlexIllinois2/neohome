@@ -17,7 +17,7 @@
  */
 
 plugins {
-    alias(libs.plugins.com.eblan.launcher.jvmBenchmarkLibrary)
+    alias(libs.plugins.com.github.alexillinois2.neohome.jvmBenchmarkLibrary)
 }
 
 dependencies {

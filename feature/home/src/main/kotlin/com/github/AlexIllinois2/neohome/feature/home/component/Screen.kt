@@ -1,0 +1,91 @@
+/*
+ *
+ *   Copyright 2023 Einstein Blanco
+ *
+ *   Licensed under the GNU General Public License v3.0 (the "License");
+ *   you may not use this file except in compliance with the License.
+ *   You may obtain a copy of the License at
+ *
+ *       https://www.gnu.org/licenses/gpl-3.0
+ *
+ *   Unless required by applicable law or agreed to in writing, software
+ *   distributed under the License is distributed on an "AS IS" BASIS,
+ *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *   See the License for the specific language governing permissions and
+ *   limitations under the License.
+ *
+ */
+package com.github.AlexIllinois2.neohome.feature.home.component
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
+import com.github.AlexIllinois2.neohome.domain.model.launcherapps.EblanUserType
+import com.github.AlexIllinois2.neohome.feature.home.R
+import com.github.AlexIllinois2.neohome.feature.home.model.Drag
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.onEach
+import kotlin.time.Duration.Companion.milliseconds
+
+@Composable
+@OptIn(FlowPreview::class)
+internal fun ScreenEffect(
+    // State and Visibility
+    isVisibleOverlay: Boolean,
+    textFieldState: TextFieldState,
+    screenHeight: Int,
+    // Gestures
+    drag: Drag,
+    swipeY: Float,
+    // Callbacks
+    onDismiss: () -> Unit,
+    onGetLabel: (String) -> Unit,
+    onUpdateIsVisibleOverlay: (Boolean) -> Unit,
+) {
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val isScreenDismissed = swipeY == screenHeight.toFloat()
+
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text }.debounce(500L.milliseconds)
+            .onEach { currentCharSequence ->
+                onGetLabel(currentCharSequence.toString())
+            }.collect()
+    }
+
+    LaunchedEffect(isScreenDismissed) {
+        if (isScreenDismissed) {
+            keyboardController?.hide()
+        }
+    }
+
+    LaunchedEffect(
+        key1 = isVisibleOverlay,
+        key2 = drag,
+    ) {
+        if (isVisibleOverlay && (drag == Drag.Cancel || drag == Drag.End)) {
+            onUpdateIsVisibleOverlay(false)
+        }
+    }
+
+    BackHandler(enabled = swipeY < screenHeight.toFloat()) {
+        onDismiss()
+    }
+
+    HomeHandler(enabled = swipeY < screenHeight.toFloat()) {
+        onDismiss()
+    }
+}
+
+@Composable
+internal fun EblanUserType.getEblanUserTypeTitle() = when (this) {
+    EblanUserType.Personal -> stringResource(R.string.personal)
+    EblanUserType.Clone -> stringResource(R.string.clone)
+    EblanUserType.Work -> stringResource(R.string.work)
+    EblanUserType.Private -> stringResource(R.string.private_space)
+}

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="personal">个人</string>
+    <string name="clone">分身</string>
+    <string name="work">工作</string>
+    <string name="work_apps_are_paused">工作应用已暂停</string>
+    <string name="you_won_t_receive_notifications_from_your_work_apps">你将不会收到工作应用的通知</string>
+    <string name="unpause">恢复</string>
+    <string name="private_space">私密空间</string>
+    <string name="please_wait_for_the_white_box_indicator">请等待白色方框指示出现</string>
+    <string name="edit_pages">编辑页面</string>
+    <string name="edit_dock_pages">编辑 Dock 页面</string>
+    <string name="widgets">小组件</string>
+    <string name="shortcuts">快捷方式</string>
+    <string name="wallpaper">壁纸</string>
+    <string name="search_widgets">搜索小组件</string>
+    <string name="request_permissions">请求权限</string>
+    <string name="allow_permissions_so_we_can_inform_you_about_important_crash_reports_and_make_phone_shortcuts">允许相关权限，以便我们向你告知重要的崩溃报告并创建电话快捷方式</string>
+    <string name="later">稍后</string>
+    <string name="search">搜索</string>
+    <string name="all_applications">所有应用</string>
+    <string name="show_hidden_applications">显示隐藏应用</string>
+    <string name="hide_hidden_applications">隐藏隐藏应用</string>
+    <string name="add_to_home_screen">添加到桌面</string>
+    <string name="unhide">取消隐藏</string>
+    <string name="hidden">已隐藏</string>
+    <string name="rename_folder">重命名文件夹</string>
+    <string name="save">保存</string>
+    <string name="cancel">取消</string>
+</resources>

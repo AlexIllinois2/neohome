@@ -18,7 +18,7 @@
 <resources>
     <string name="warning">Warning</string>
     <string name="disable_background_sync_description">
-    Disabling background sync helps save a bit of memory and keeps things lighter, but it also means Yagni Launcher won’t automatically update your apps, widgets, or shortcuts.\n\nYour app drawer might show outdated icons, missing widgets, or shortcuts that no longer work.
+    Disabling background sync helps save a bit of memory and keeps things lighter, but it also means neohome won’t automatically update your apps, widgets, or shortcuts.\n\nYour app drawer might show outdated icons, missing widgets, or shortcuts that no longer work.
 </string>
     <string name="sync_data">Sync Data</string>
     <string name="keep_data_up_to_date">Keep data up to date</string>
@@ -36,4 +36,13 @@
     <string name="nothing_to_clean_up">Nothing to clean up</string>
     <string name="clean_cache">Clean Cache</string>
     <string name="clean_cache_on_launch">Clean cache on launch</string>
+    <string name="export_layout">Export Layout</string>
+    <string name="export_layout_description">Export the home layout and settings to a file</string>
+    <string name="import_layout">Import Layout</string>
+    <string name="import_layout_description">Import the home layout and settings from a file</string>
+    <string name="import_layout_warning">Importing will overwrite the current home layout and settings. Continue?</string>
+    <string name="import_action">Import</string>
+    <string name="layout_export_success">Layout exported</string>
+    <string name="layout_import_success">Layout imported</string>
+    <string name="layout_backup_failed">Failed to export or import the layout</string>
 </resources>

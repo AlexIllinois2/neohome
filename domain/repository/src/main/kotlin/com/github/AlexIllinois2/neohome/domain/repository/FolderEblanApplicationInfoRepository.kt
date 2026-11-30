@@ -1,0 +1,48 @@
+/*
+ *
+ *   Copyright 2023 Einstein Blanco
+ *
+ *   Licensed under the GNU General Public License v3.0 (the "License");
+ *   you may not use this file except in compliance with the License.
+ *   You may obtain a copy of the License at
+ *
+ *       https://www.gnu.org/licenses/gpl-3.0
+ *
+ *   Unless required by applicable law or agreed to in writing, software
+ *   distributed under the License is distributed on an "AS IS" BASIS,
+ *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *   See the License for the specific language governing permissions and
+ *   limitations under the License.
+ *
+ */
+package com.github.AlexIllinois2.neohome.domain.repository
+
+import com.github.AlexIllinois2.neohome.domain.model.folder.FolderEblanApplicationInfo
+import com.github.AlexIllinois2.neohome.domain.model.folder.FolderEblanApplicationInfoWrapper
+import kotlinx.coroutines.flow.Flow
+
+interface FolderEblanApplicationInfoRepository {
+    val folderEblanApplicationInfosFlow: Flow<List<FolderEblanApplicationInfo>>
+
+    val folderEblanApplicationInfoWrappersFlow: Flow<List<FolderEblanApplicationInfoWrapper>>
+
+    suspend fun getFolderEblanApplicationInfos(): List<FolderEblanApplicationInfo>
+
+    suspend fun upsertFolderEblanApplicationInfo(folderEblanApplicationInfo: FolderEblanApplicationInfo)
+
+    suspend fun getFolderEblanApplicationInfoById(id: String): FolderEblanApplicationInfo?
+
+    suspend fun insertFolderEblanApplicationInfo(folderEblanApplicationInfo: FolderEblanApplicationInfo)
+
+    suspend fun updateFolderEblanApplicationInfo(folderEblanApplicationInfo: FolderEblanApplicationInfo)
+
+    suspend fun updateFolderEblanApplicationInfos(folderEblanApplicationInfos: List<FolderEblanApplicationInfo>)
+
+    suspend fun upsertFolderEblanApplicationInfos(folderEblanApplicationInfos: List<FolderEblanApplicationInfo>)
+
+    suspend fun deleteFolderEblanApplicationInfos(folderEblanApplicationInfos: List<FolderEblanApplicationInfo>)
+
+    suspend fun getFolderEblanApplicationInfoWrappers(): List<FolderEblanApplicationInfoWrapper>
+
+    suspend fun deleteFolderEblanApplicationInfoById(id: String)
+}

@@ -16,7 +16,7 @@
  *
  */
 
-import com.eblan.launcher.libs
+import com.github.AlexIllinois2.neohome.libs
 import kotlinx.benchmark.gradle.BenchmarksExtension
 import kotlinx.benchmark.gradle.JvmBenchmarkTarget
 import org.gradle.api.Plugin
@@ -32,7 +32,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 class JvmBenchmarkLibraryConventionPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         with(project) {
-            pluginManager.apply(libs.plugins.com.eblan.launcher.jvmLibrary.get().pluginId)
+            pluginManager.apply(libs.plugins.com.github.alexillinois2.neohome.jvmLibrary.get().pluginId)
             pluginManager.apply(libs.plugins.kotlinx.benchmark.get().pluginId)
             pluginManager.apply(libs.plugins.kotlin.allopen.get().pluginId)
 

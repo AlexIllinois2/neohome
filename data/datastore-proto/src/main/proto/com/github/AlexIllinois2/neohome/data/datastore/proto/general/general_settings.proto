@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+import "com/github/AlexIllinois2/neohome/data/datastore/proto/general/theme.proto";
+import "com/github/AlexIllinois2/neohome/data/datastore/proto/general/color_source.proto";
+import "com/github/AlexIllinois2/neohome/data/datastore/proto/general/icon_shape.proto";
+import "com/github/AlexIllinois2/neohome/data/datastore/proto/general/color_scheme_palette_style.proto";
+import "com/github/AlexIllinois2/neohome/data/datastore/proto/general/color_scheme_contrast_preset.proto";
+
+option java_package = "com.github.AlexIllinois2.neohome.data.datastore.proto.general";
+option java_multiple_files = true;
+
+message GeneralSettingsProto {
+  optional ThemeProto themeProto = 1;
+  optional ColorSourceProto colorSourceProto = 3;
+  optional string iconPackPackageName = 4;
+  optional bool iconTint = 5;
+  optional IconShapeProto iconShapeProto = 8;
+  optional ThemeProto systemBarsThemeProto = 9;
+  optional int32 customSeedColor = 10;
+  optional ColorSchemePaletteStyleProto colorSchemePaletteStyleProto = 11;
+  optional ColorSchemeContrastPresetProto colorSchemeContrastPresetProto = 12;
+  optional bool amoledBlack = 13;
+}

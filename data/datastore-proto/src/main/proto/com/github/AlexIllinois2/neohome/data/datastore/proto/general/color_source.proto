@@ -1,0 +1,10 @@
+syntax = "proto3";
+
+option java_package = "com.github.AlexIllinois2.neohome.data.datastore.proto.general";
+option java_multiple_files = true;
+
+enum ColorSourceProto {
+  ColorSourceNone = 0;
+  ColorSourceWallpaper = 1;
+  ColorSourceCustom = 2;
+}

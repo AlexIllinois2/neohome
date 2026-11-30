@@ -16,14 +16,14 @@
   ~
   -->
 <resources>
-    <string name="choose_yagni_launcher">Escoller Yagni Launcher</string>
+    <string name="choose_yagni_launcher">Escoller neohome</string>
     <string name="default_launcher">Launcher predeterminado</string>
     <string name="themes_icon_packs">Temas, paquetes de iconas</string>
     <string name="grid_icon_dock_and_more">Cuadrícula, icona, dock</string>
     <string name="columns_and_rows_count">Número de columnas e filas</string>
     <string name="swipe_gesture_actions">Accións dos xestos de pasar</string>
     <string name="advanced_options_for_power_users">Opcións avanzadas para usuarios expertos</string>
-    <string name="thank_you_for_using_yagni_launcher_alpha">Grazas por usar Yagni Launcher Alpha!</string>
+    <string name="thank_you_for_using_yagni_launcher_alpha">Grazas por usar neohome Alpha!</string>
     <string name="about_development_description">
     O desenvolvemento comezou en xaneiro de 2025 con actualizacións semanais regulares. Este é o meu proxecto máis complexo ata a data, e dedico un esforzo considerable á súa mellora.
 </string>

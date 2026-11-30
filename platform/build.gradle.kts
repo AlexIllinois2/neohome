@@ -17,12 +17,12 @@
  */
 
 plugins {
-    alias(libs.plugins.com.eblan.launcher.library)
-    alias(libs.plugins.com.eblan.launcher.hilt)
+    alias(libs.plugins.com.github.alexillinois2.neohome.library)
+    alias(libs.plugins.com.github.alexillinois2.neohome.hilt)
 }
 
 android {
-    namespace = "com.eblan.launcher.platform"
+    namespace = "com.github.AlexIllinois2.neohome.platform"
 }
 
 dependencies {

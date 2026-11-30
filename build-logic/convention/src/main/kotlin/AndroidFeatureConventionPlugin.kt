@@ -16,7 +16,7 @@
  *
  */
 
-import com.eblan.launcher.libs
+import com.github.AlexIllinois2.neohome.libs
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.dependencies
@@ -24,8 +24,8 @@ import org.gradle.kotlin.dsl.dependencies
 class AndroidFeatureConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         with(target) {
-            pluginManager.apply(libs.plugins.com.eblan.launcher.library.get().pluginId)
-            pluginManager.apply(libs.plugins.com.eblan.launcher.hilt.get().pluginId)
+            pluginManager.apply(libs.plugins.com.github.alexillinois2.neohome.library.get().pluginId)
+            pluginManager.apply(libs.plugins.com.github.alexillinois2.neohome.hilt.get().pluginId)
             pluginManager.apply(libs.plugins.kotlin.serialization.get().pluginId)
 
             dependencies {

@@ -18,7 +18,7 @@
 <resources>
     <string name="warning">Varování</string>
     <string name="disable_background_sync_description">
-    Zakázání synchronizace na pozadí pomáhá ušetřit trochu paměti a zjednodušuje práci, ale také to znamená, že Yagni spouštěč nebude automaticky aktualizovat vaše aplikace, widgety ani zkratky.\n\nV nabídce aplikací se mohou zobrazovat zastaralé ikony, chybějící widgety nebo zkratky, které již nefungují.
+    Zakázání synchronizace na pozadí pomáhá ušetřit trochu paměti a zjednodušuje práci, ale také to znamená, že neohome spouštěč nebude automaticky aktualizovat vaše aplikace, widgety ani zkratky.\n\nV nabídce aplikací se mohou zobrazovat zastaralé ikony, chybějící widgety nebo zkratky, které již nefungují.
 </string>
     <string name="sync_data">Synchronizovat data</string>
     <string name="keep_data_up_to_date">Udržovat data aktuální</string>

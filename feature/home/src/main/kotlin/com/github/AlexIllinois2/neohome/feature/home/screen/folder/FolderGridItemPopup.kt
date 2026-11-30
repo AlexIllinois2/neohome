@@ -1,0 +1,484 @@
+/*
+ *
+ *   Copyright 2023 Einstein Blanco
+ *
+ *   Licensed under the GNU General Public License v3.0 (the "License");
+ *   you may not use this file except in compliance with the License.
+ *   You may obtain a copy of the License at
+ *
+ *       https://www.gnu.org/licenses/gpl-3.0
+ *
+ *   Unless required by applicable law or agreed to in writing, software
+ *   distributed under the License is distributed on an "AS IS" BASIS,
+ *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *   See the License for the specific language governing permissions and
+ *   limitations under the License.
+ *
+ */
+package com.github.AlexIllinois2.neohome.feature.home.screen.folder
+
+import android.graphics.Rect
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.github.AlexIllinois2.neohome.designsystem.icon.EblanLauncherIcons
+import com.github.AlexIllinois2.neohome.domain.model.application.EblanApplicationInfoGroup
+import com.github.AlexIllinois2.neohome.domain.model.grid.GridItem
+import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemData
+import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemSettings
+import com.github.AlexIllinois2.neohome.domain.model.shortcutinfo.EblanShortcutInfo
+import com.github.AlexIllinois2.neohome.feature.home.component.HomeHandler
+import com.github.AlexIllinois2.neohome.feature.home.component.popup
+import com.github.AlexIllinois2.neohome.feature.home.model.SharedElementKey
+import com.github.AlexIllinois2.neohome.feature.home.screen.shortcutinfo.ShortcutInfoScreen
+import com.github.AlexIllinois2.neohome.feature.home.util.handleOnUninstall
+import com.github.AlexIllinois2.neohome.ui.local.LocalLauncherApps
+import com.github.AlexIllinois2.neohome.ui.local.LocalUserManager
+
+@Composable
+internal fun FolderGridItemPopup(
+    // Grid Item
+    gridItemSettings: GridItemSettings,
+    folderGridItem: GridItem?,
+    // Permission and Visibility
+    hasShortcutHostPermission: Boolean,
+    isVisibleOverlay: Boolean,
+    isCloseFolderGridItemPopup: Boolean,
+    // Popup Layout
+    popupIntOffset: IntOffset?,
+    popupIntSize: IntSize?,
+    paddingValues: PaddingValues,
+    // Widget and Shortcut Data
+    hasAppWidgets: Boolean,
+    eblanShortcutInfosByPackageName: List<EblanShortcutInfo>?,
+    // Modifier
+    modifier: Modifier = Modifier,
+    // Actions
+    onDeleteGridItem: (GridItem) -> Unit,
+    onDismissRequest: () -> Unit,
+    onDismissScreen: () -> Unit,
+    onEdit: (String) -> Unit,
+    onWidgets: (EblanApplicationInfoGroup) -> Unit,
+    onDragShortcutInfo: (
+        gridItem: GridItem,
+        imageBitmap: ImageBitmap,
+        intOffset: IntOffset,
+        intSize: IntSize,
+        sharedElementKey: SharedElementKey,
+    ) -> Unit,
+) {
+    requireNotNull(folderGridItem)
+
+    requireNotNull(popupIntOffset)
+
+    requireNotNull(popupIntSize)
+
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val launcherApps = LocalLauncherApps.current
+    val context = LocalContext.current
+    val userManager = LocalUserManager.current
+
+    val transitionState = remember {
+        MutableTransitionState(false).apply {
+            targetState = true
+        }
+    }
+
+    val leftPadding = with(density) {
+        paddingValues.calculateLeftPadding(layoutDirection).roundToPx()
+    }
+
+    val topPadding = with(density) {
+        paddingValues.calculateTopPadding().roundToPx()
+    }
+    val x = popupIntOffset.x - leftPadding
+    val y = popupIntOffset.y - topPadding
+
+    LaunchedEffect(
+        key1 = transitionState.targetState,
+        key2 = transitionState.isIdle,
+    ) {
+        if (!transitionState.targetState && transitionState.isIdle) {
+            onDismissRequest()
+        }
+    }
+
+    LaunchedEffect(isCloseFolderGridItemPopup) {
+        if (isCloseFolderGridItemPopup) {
+            transitionState.targetState = false
+        }
+    }
+
+    BackHandler(enabled = transitionState.targetState) {
+        transitionState.targetState = false
+    }
+
+    HomeHandler(enabled = transitionState.targetState) {
+        transitionState.targetState = false
+    }
+
+    fun getSourceBounds(): Rect {
+        val left = popupIntOffset.x + leftPadding
+        val top = popupIntOffset.y + topPadding
+
+        return Rect(
+            left,
+            top,
+            left + popupIntSize.width,
+            top + popupIntSize.height,
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        awaitRelease()
+
+                        transitionState.targetState = false
+                    },
+                )
+            }
+            .fillMaxSize()
+            .padding(paddingValues),
+    ) {
+        AnimatedVisibility(
+            modifier = Modifier.popup(
+                // Dimensions
+                width = popupIntSize.width,
+                height = popupIntSize.height,
+                // Position
+                x = x,
+                y = y,
+            ),
+            visibleState = transitionState,
+            enter = fadeIn() + scaleIn(initialScale = 0.8f),
+            exit = fadeOut() + scaleOut(targetScale = 0.8f),
+        ) {
+            FolderGridItemPopupContent(
+                // Item and Settings
+                folderGridItem = folderGridItem,
+                gridItemSettings = gridItemSettings,
+                // Content Providers
+                hasAppWidgets = hasAppWidgets,
+                eblanShortcutInfosByPackageName = eblanShortcutInfosByPackageName,
+                // State
+                hasShortcutHostPermission = hasShortcutHostPermission,
+                isVisibleOverlay = isVisibleOverlay,
+                // Actions
+                onDeleteGridItem = onDeleteGridItem,
+                onUninstall = {
+                    (folderGridItem.data as? GridItemData.ApplicationInfo)?.let { data ->
+                        handleOnUninstall(
+                            // Context and Wrappers
+                            context = context,
+                            launcherApps = launcherApps,
+                            userManager = userManager,
+                            // App Target Identification
+                            serialNumber = data.serialNumber,
+                            componentName = data.componentName,
+                            packageName = data.packageName,
+                            // Popup Layout
+                            popupIntOffset = IntOffset(
+                                x = popupIntOffset.x + leftPadding,
+                                y = popupIntOffset.y + topPadding,
+                            ),
+                            popupIntSize = popupIntSize,
+                        )
+                    }
+                },
+                onDismiss = {
+                    transitionState.targetState = false
+                },
+                onEdit = onEdit,
+                onInfo = { serialNumber, componentName ->
+                    launcherApps.startAppDetailsActivity(
+                        serialNumber = serialNumber,
+                        componentName = componentName,
+                        sourceBounds = getSourceBounds(),
+                    )
+                },
+                onTapShortcutInfo = { serialNumber, packageName, shortcutId ->
+                    launcherApps.startShortcut(
+                        serialNumber = serialNumber,
+                        packageName = packageName,
+                        id = shortcutId,
+                        sourceBounds = getSourceBounds(),
+                    )
+
+                    transitionState.targetState = false
+
+                    onDismissScreen()
+                },
+                onWidgets = onWidgets,
+                onDragShortcutInfo = onDragShortcutInfo,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FolderGridItemPopupContent(
+    // Item and Settings
+    folderGridItem: GridItem,
+    gridItemSettings: GridItemSettings,
+    // Content Providers
+    hasAppWidgets: Boolean,
+    eblanShortcutInfosByPackageName: List<EblanShortcutInfo>?,
+    // State
+    hasShortcutHostPermission: Boolean,
+    isVisibleOverlay: Boolean,
+    modifier: Modifier = Modifier,
+    // Actions
+    onDeleteGridItem: (GridItem) -> Unit,
+    onUninstall: () -> Unit,
+    onDismiss: () -> Unit,
+    onEdit: (String) -> Unit,
+    onInfo: (Long, String) -> Unit,
+    onTapShortcutInfo: (
+        serialNumber: Long,
+        packageName: String,
+        shortcutId: String,
+    ) -> Unit,
+    onWidgets: (EblanApplicationInfoGroup) -> Unit,
+    onDragShortcutInfo: (
+        gridItem: GridItem,
+        imageBitmap: ImageBitmap,
+        intOffset: IntOffset,
+        intSize: IntSize,
+        sharedElementKey: SharedElementKey,
+    ) -> Unit,
+) {
+    Surface(
+        modifier = modifier.width(IntrinsicSize.Max),
+        shape = MaterialTheme.shapes.extraLarge,
+        shadowElevation = 2.dp,
+        content = {
+            when (val data = folderGridItem.data) {
+                is GridItemData.ApplicationInfo -> {
+                    ApplicationInfoFolderGridItemPopupContent(
+                        // Item Details
+                        icon = data.icon,
+                        gridItemSettings = gridItemSettings,
+                        // App Data
+                        hasAppWidgets = hasAppWidgets,
+                        eblanShortcutInfosByPackageName = eblanShortcutInfosByPackageName,
+                        // Permissions and State
+                        hasShortcutHostPermission = hasShortcutHostPermission,
+                        isVisibleOverlay = isVisibleOverlay,
+                        // Layout
+                        modifier = modifier,
+                        // Actions
+                        onUninstall = {
+                            onUninstall()
+
+                            onDismiss()
+                        },
+                        onEdit = {
+                            onEdit(folderGridItem.id)
+
+                            onDismiss()
+                        },
+                        onInfo = {
+                            onInfo(
+                                data.serialNumber,
+                                data.componentName,
+                            )
+
+                            onDismiss()
+                        },
+                        onWidgets = {
+                            onWidgets(
+                                EblanApplicationInfoGroup(
+                                    serialNumber = data.serialNumber,
+                                    packageName = data.packageName,
+                                    icon = data.icon,
+                                    label = data.label,
+                                ),
+                            )
+
+                            onDismiss()
+                        },
+                        onTapShortcutInfo = { serialNumber, packageName, shortcutId ->
+                            onTapShortcutInfo(
+                                serialNumber,
+                                packageName,
+                                shortcutId,
+                            )
+
+                            onDismiss()
+                        },
+                        onDragShortcutInfo = onDragShortcutInfo,
+                    )
+                }
+
+                is GridItemData.ShortcutInfo,
+                is GridItemData.ShortcutConfig,
+                is GridItemData.Folder,
+                -> {
+                    FolderGridItemMenu(
+                        onDelete = {
+                            onDeleteGridItem(folderGridItem)
+
+                            onDismiss()
+                        },
+                        onEdit = {
+                            onEdit(folderGridItem.id)
+
+                            onDismiss()
+                        },
+                    )
+                }
+
+                else -> Unit
+            }
+        },
+    )
+}
+
+@Composable
+private fun ApplicationInfoFolderGridItemPopupContent(
+    // Item Details
+    icon: String?,
+    gridItemSettings: GridItemSettings,
+    // App Data
+    hasAppWidgets: Boolean,
+    eblanShortcutInfosByPackageName: List<EblanShortcutInfo>?,
+    // Permissions and State
+    hasShortcutHostPermission: Boolean,
+    isVisibleOverlay: Boolean,
+    // Layout
+    modifier: Modifier = Modifier,
+    // Actions
+    onUninstall: () -> Unit,
+    onEdit: () -> Unit,
+    onInfo: () -> Unit,
+    onWidgets: () -> Unit,
+    onTapShortcutInfo: (
+        serialNumber: Long,
+        packageName: String,
+        shortcutId: String,
+    ) -> Unit,
+    onDragShortcutInfo: (
+        gridItem: GridItem,
+        imageBitmap: ImageBitmap,
+        intOffset: IntOffset,
+        intSize: IntSize,
+        sharedElementKey: SharedElementKey,
+    ) -> Unit,
+) {
+    Surface(
+        modifier = modifier.width(IntrinsicSize.Max),
+        shape = MaterialTheme.shapes.extraLarge,
+        shadowElevation = 2.dp,
+        content = {
+            Column(
+                modifier = modifier,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (hasShortcutHostPermission && !eblanShortcutInfosByPackageName.isNullOrEmpty()) {
+                    ShortcutInfoScreen(
+                        // Data
+                        eblanShortcutInfosGroup = eblanShortcutInfosByPackageName,
+                        gridItemSettings = gridItemSettings,
+                        // Appearance
+                        icon = icon,
+                        isVisibleOverlay = isVisibleOverlay,
+                        modifier = modifier,
+                        // Actions
+                        onTapShortcutInfo = onTapShortcutInfo,
+                        onDragShortcutInfo = onDragShortcutInfo,
+                    )
+
+                    Spacer(modifier = Modifier.height(5.dp))
+                }
+
+                Row(modifier = modifier) {
+                    IconButton(
+                        onClick = onEdit,
+                    ) {
+                        Icon(imageVector = EblanLauncherIcons.Edit, contentDescription = null)
+                    }
+
+                    IconButton(
+                        onClick = onInfo,
+                    ) {
+                        Icon(imageVector = EblanLauncherIcons.Info, contentDescription = null)
+                    }
+
+                    IconButton(
+                        onClick = onUninstall,
+                    ) {
+                        Icon(imageVector = EblanLauncherIcons.Delete, contentDescription = null)
+                    }
+
+                    if (hasAppWidgets) {
+                        IconButton(
+                            onClick = onWidgets,
+                        ) {
+                            Icon(
+                                imageVector = EblanLauncherIcons.Widgets,
+                                contentDescription = null,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun FolderGridItemMenu(
+    modifier: Modifier = Modifier,
+    onDelete: () -> Unit,
+    onEdit: () -> Unit,
+) {
+    Row(modifier = modifier) {
+        IconButton(
+            onClick = onEdit,
+        ) {
+            Icon(imageVector = EblanLauncherIcons.Edit, contentDescription = null)
+        }
+
+        IconButton(
+            onClick = onDelete,
+        ) {
+            Icon(imageVector = EblanLauncherIcons.Delete, contentDescription = null)
+        }
+    }
+}

@@ -1,0 +1,588 @@
+/*
+ *
+ *   Copyright 2023 Einstein Blanco
+ *
+ *   Licensed under the GNU General Public License v3.0 (the "License");
+ *   you may not use this file except in compliance with the License.
+ *   You may obtain a copy of the License at
+ *
+ *       https://www.gnu.org/licenses/gpl-3.0
+ *
+ *   Unless required by applicable law or agreed to in writing, software
+ *   distributed under the License is distributed on an "AS IS" BASIS,
+ *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *   See the License for the specific language governing permissions and
+ *   limitations under the License.
+ *
+ */
+package com.github.AlexIllinois2.neohome.feature.home.screen.pager.griditem
+
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest.Builder
+import coil3.request.addLastModifiedToFileCacheKey
+import coil3.size.Size
+import com.github.AlexIllinois2.neohome.designsystem.icon.EblanLauncherIcons
+import com.github.AlexIllinois2.neohome.domain.model.folder.FolderEntry
+import com.github.AlexIllinois2.neohome.domain.model.grid.GridItem
+import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemData
+import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemSettings
+import com.github.AlexIllinois2.neohome.domain.model.grid.MoveGridItemResult
+import com.github.AlexIllinois2.neohome.domain.model.userdata.BackgroundColor
+import com.github.AlexIllinois2.neohome.domain.model.userdata.EblanActionType
+import com.github.AlexIllinois2.neohome.domain.model.userdata.TextColor
+import com.github.AlexIllinois2.neohome.feature.home.component.GridItemLayoutType
+import com.github.AlexIllinois2.neohome.feature.home.component.PreviewFolderGridLayout
+import com.github.AlexIllinois2.neohome.feature.home.component.gridItemSharedElement
+import com.github.AlexIllinois2.neohome.feature.home.component.swipeGestures
+import com.github.AlexIllinois2.neohome.feature.home.component.whiteBox
+import com.github.AlexIllinois2.neohome.feature.home.model.Drag
+import com.github.AlexIllinois2.neohome.feature.home.model.SharedElementKey
+import com.github.AlexIllinois2.neohome.feature.home.screen.pager.handleConflictingGridItem
+import com.github.AlexIllinois2.neohome.feature.home.util.getBackgroundColor
+import com.github.AlexIllinois2.neohome.feature.home.util.getFolderBorderColor
+import com.github.AlexIllinois2.neohome.feature.home.util.getGridItemBackgroundColor
+import com.github.AlexIllinois2.neohome.feature.home.util.getGridItemIconPath
+import com.github.AlexIllinois2.neohome.feature.home.util.getTextColorFromBackgroundColor
+import com.github.AlexIllinois2.neohome.feature.home.util.handleEblanAction
+import com.github.AlexIllinois2.neohome.ui.local.LocalLauncherApps
+import com.github.AlexIllinois2.neohome.ui.local.LocalStatusBarManager
+
+@Composable
+internal fun InteractiveFolderGridItem(
+    // Item Data
+    data: GridItemData.Folder,
+    gridItem: GridItem,
+    // Transition
+    sharedTransitionScope: SharedTransitionScope,
+    sharedElementKey: SharedElementKey,
+    // Configuration
+    iconPackFilePaths: Map<String, String?>,
+    folderGridItems: List<GridItem>?,
+    previewFolderGridItems: List<GridItem>?,
+    gridItemSettings: GridItemSettings,
+    // State
+    isScrollInProgress: Boolean,
+    isVisibleFolder: Boolean,
+    isVisibleOverlay: Boolean,
+    isDragging: Boolean,
+    hasInteraction: Boolean,
+    isVisibleWhiteBox: Boolean,
+    hasShortcutHostPermission: Boolean,
+    animations: Boolean,
+    moveGridItemResult: MoveGridItemResult?,
+    drag: Drag,
+    lockMovement: Boolean,
+    // Appearance
+    textColor: Color,
+    folderCornerRadius: Int,
+    folderBackgroundColor: BackgroundColor,
+    customFolderBackgroundColor: Int,
+    folderBorderColor: BackgroundColor,
+    customFolderBorderColor: Int,
+    folderBorderWidth: Int,
+    systemTextColor: TextColor,
+    systemCustomTextColor: Int,
+    maxLines: Int,
+    // Layout
+    horizontalAlignment: Alignment.Horizontal,
+    verticalArrangement: Arrangement.Vertical,
+    horizontalArrangement: Arrangement.Horizontal,
+    verticalAlignment: Alignment.Vertical,
+    modifier: Modifier = Modifier,
+    // Callbacks
+    onOpenSearch: () -> Unit,
+    onShowFolderWhenDragging: (
+        folderEntry: FolderEntry,
+        gridItem: GridItem,
+    ) -> Unit,
+    onResetGrid: () -> Unit,
+    onLongPressGridItem: (
+        gridItem: GridItem,
+        imageBitmap: suspend () -> ImageBitmap,
+        intOffset: IntOffset,
+        intSize: IntSize,
+        sharedElementKey: SharedElementKey,
+    ) -> Unit,
+    onTapFolderGridItem: (FolderEntry) -> Unit,
+) {
+    val launcherApps = LocalLauncherApps.current
+    val androidStatusBarManagerWrapper = LocalStatusBarManager.current
+    val context = LocalContext.current
+
+    var intOffset by remember { mutableStateOf(IntOffset.Zero) }
+    var intSize by remember { mutableStateOf(IntSize.Zero) }
+
+    val graphicsLayer = rememberGraphicsLayer()
+
+    val currentDrag = rememberUpdatedState(drag)
+    val currentIsDragging = rememberUpdatedState(isDragging)
+    val currentIsVisibleOverlay = rememberUpdatedState(isVisibleOverlay)
+    val currentGridItemId = rememberUpdatedState(gridItem.id)
+    val currentLockMovement = rememberUpdatedState(lockMovement)
+    val currentFolderGridItems = rememberUpdatedState(folderGridItems)
+    val currentOnOpenSearch by rememberUpdatedState(onOpenSearch)
+    val currentOnLongPressGridItem by rememberUpdatedState(onLongPressGridItem)
+    val currentOnTapFolderGridItem by rememberUpdatedState(onTapFolderGridItem)
+    val currentOnShowFolderWhenDragging by rememberUpdatedState(onShowFolderWhenDragging)
+
+    val textAlpha = if (hasInteraction) 0f else 1f
+    val iconAlpha = if (hasInteraction || isVisibleFolder) 0f else 1f
+
+    val movingGridItemId = moveGridItemResult?.movingGridItem?.id
+
+    val isMovingItemInFolder = remember(
+        key1 = folderGridItems,
+        key2 = movingGridItemId,
+    ) {
+        movingGridItemId != null &&
+            folderGridItems?.any { currentFolderGridItem -> currentFolderGridItem.id == movingGridItemId } == true
+    }
+
+    val icon = data.icon
+
+    LaunchedEffect(moveGridItemResult) {
+        handleConflictingGridItem(
+            // Grid Item State
+            gridItemId = currentGridItemId,
+            folderGridItems = currentFolderGridItems,
+            moveGridItemResult = moveGridItemResult,
+            // Drag State
+            drag = currentDrag,
+            isDragging = currentIsDragging,
+            isVisibleOverlay = currentIsVisibleOverlay,
+            lockMovement = currentLockMovement,
+            // Layout Dimensions
+            intOffset = intOffset,
+            intSize = intSize,
+            // Callbacks
+            onShowFolderWhenDragging = currentOnShowFolderWhenDragging,
+        )
+    }
+
+    val itemModifier = modifier
+        .fillMaxSize()
+        .padding(gridItemSettings.padding.dp)
+        .background(
+            color = getGridItemBackgroundColor(
+                backgroundColor = gridItemSettings.backgroundColor,
+                customBackgroundColor = gridItemSettings.customBackgroundColor,
+            ),
+            shape = RoundedCornerShape(gridItemSettings.cornerRadius.dp),
+        )
+        .whiteBox(
+            textColor = textColor,
+            visible = isVisibleWhiteBox && !isVisibleFolder,
+        )
+        .run {
+            if (!isVisibleOverlay) {
+                pointerInput(Unit) {
+                    detectTapGestures(
+                        onDoubleTap = if (gridItem.doubleTap.eblanActionType != EblanActionType.None) {
+                            {
+                                handleEblanAction(
+                                    // Context and Action
+                                    context = context,
+                                    eblanAction = gridItem.doubleTap,
+                                    // System Wrappers
+                                    launcherApps = launcherApps,
+                                    statusBarManagerWrapper = androidStatusBarManagerWrapper,
+                                    // Callbacks
+                                    onOpenSearch = currentOnOpenSearch,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        onLongPress = {
+                            currentOnLongPressGridItem(
+                                gridItem,
+                                { graphicsLayer.toImageBitmap() },
+                                intOffset,
+                                intSize,
+                                sharedElementKey,
+                            )
+                        },
+                        onTap = {
+                            currentOnTapFolderGridItem(
+                                FolderEntry(
+                                    id = gridItem.id,
+                                    x = intOffset.x,
+                                    y = intOffset.y,
+                                    width = intSize.width,
+                                    height = intSize.height,
+                                    isCloseFolder = false,
+                                ),
+                            )
+                        },
+                    )
+                }
+            } else {
+                this
+            }
+        }
+        .swipeGestures(
+            // Gestures
+            swipeDown = gridItem.swipeDown,
+            swipeUp = gridItem.swipeUp,
+            // Actions
+            onOpenSearch = onOpenSearch,
+        )
+
+    val iconModifier = Modifier
+        .onGloballyPositioned { currentLayoutCoordinates ->
+            intOffset = currentLayoutCoordinates.positionInRoot().round()
+            intSize = currentLayoutCoordinates.size
+        }
+        .gridItemSharedElement(
+            // Transition State
+            sharedTransitionScope = sharedTransitionScope,
+            sharedElementKey = sharedElementKey,
+            // Visibility Control
+            enabled = animations,
+            visible = !isScrollInProgress && !hasInteraction,
+        )
+        .drawWithContent {
+            graphicsLayer.record {
+                this@drawWithContent.drawContent()
+            }
+            drawLayer(graphicsLayer)
+        }
+
+    val iconContent: @Composable () -> Unit = {
+        val commonModifier = Modifier
+            .size(gridItemSettings.iconSize.dp)
+            .padding(gridItemSettings.iconPadding.dp)
+            .then(iconModifier)
+            .alpha(iconAlpha)
+
+        if (icon != null) {
+            AsyncImage(
+                model = icon,
+                contentDescription = null,
+                modifier = commonModifier,
+            )
+        } else {
+            Surface(
+                modifier = commonModifier,
+                shape = RoundedCornerShape(folderCornerRadius.dp),
+                border = BorderStroke(
+                    width = folderBorderWidth.dp,
+                    color = getFolderBorderColor(
+                        folderBorderColor = folderBorderColor,
+                        customFolderBorderColor = customFolderBorderColor,
+                    ),
+                ),
+                color = getBackgroundColor(
+                    backgroundColor = folderBackgroundColor,
+                    customBackgroundColor = customFolderBackgroundColor,
+                    defaultColor = MaterialTheme.colorScheme.surface,
+                ),
+            ) {
+                PreviewFolderGridLayout(
+                    // Data
+                    gridItems = previewFolderGridItems,
+                    // Layout
+                    modifier = Modifier.fillMaxSize(),
+                    // Callbacks
+                    slotId = { currentPreviewFolderGridItem -> currentPreviewFolderGridItem.id },
+                    content = { currentPreviewFolderGridItem ->
+                        PreviewFolderGridItem(
+                            // Grid Item
+                            sharedTransitionScope = sharedTransitionScope,
+                            gridItem = currentPreviewFolderGridItem,
+                            parent = sharedElementKey.parent,
+                            gridItemTextColor = gridItemSettings.textColor,
+                            gridItemCustomTextColor = gridItemSettings.customTextColor,
+                            movingGridItemId = movingGridItemId,
+                            drag = drag,
+                            isMovingItemInFolder = isMovingItemInFolder,
+                            // State
+                            isScrollInProgress = isScrollInProgress,
+                            isVisibleOverlay = isVisibleOverlay,
+                            isVisibleFolders = isVisibleFolder,
+                            hasShortcutHostPermission = hasShortcutHostPermission,
+                            animations = animations,
+                            // Appearance
+                            folderBackgroundColor = folderBackgroundColor,
+                            customFolderBackgroundColor = customFolderBackgroundColor,
+                            systemTextColor = systemTextColor,
+                            systemCustomTextColor = systemCustomTextColor,
+                            iconPackFilePath = (currentPreviewFolderGridItem.data as? GridItemData.ApplicationInfo)?.componentName?.let(
+                                iconPackFilePaths::get,
+                            ),
+                            // Actions
+                            onResetGrid = onResetGrid,
+                        )
+                    },
+                )
+            }
+        }
+    }
+
+    val labelContent: @Composable () -> Unit = {
+        Text(
+            modifier = Modifier
+                .padding(gridItemSettings.textPadding.dp)
+                .alpha(textAlpha),
+            text = data.label,
+            color = textColor,
+            textAlign = TextAlign.Center,
+            maxLines = maxLines,
+            fontSize = gridItemSettings.textSize.sp,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+
+    val labelOnlyContent: @Composable () -> Unit = {
+        Text(
+            modifier = Modifier
+                .padding(gridItemSettings.textPadding.dp)
+                .then(iconModifier)
+                .alpha(textAlpha),
+            text = data.label,
+            color = textColor,
+            textAlign = TextAlign.Center,
+            maxLines = maxLines,
+            fontSize = gridItemSettings.textSize.sp,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+
+    GridItemLayoutType(
+        // Layout and Modifier
+        layoutType = gridItemSettings.layoutType,
+        modifier = itemModifier,
+        // Alignment and Arrangement
+        horizontalAlignment = horizontalAlignment,
+        verticalAlignment = verticalAlignment,
+        horizontalArrangement = horizontalArrangement,
+        verticalArrangement = verticalArrangement,
+        // Content
+        iconContent = iconContent,
+        labelContent = labelContent,
+        labelOnlyContent = labelOnlyContent,
+    )
+}
+
+@Composable
+private fun PreviewFolderGridItem(
+    // Grid Item
+    sharedTransitionScope: SharedTransitionScope,
+    gridItem: GridItem,
+    parent: SharedElementKey.Parent,
+    gridItemTextColor: TextColor,
+    gridItemCustomTextColor: Int,
+    movingGridItemId: String?,
+    drag: Drag,
+    isMovingItemInFolder: Boolean,
+    // State
+    isScrollInProgress: Boolean,
+    isVisibleOverlay: Boolean,
+    isVisibleFolders: Boolean,
+    hasShortcutHostPermission: Boolean,
+    animations: Boolean,
+    // Appearance
+    folderBackgroundColor: BackgroundColor,
+    customFolderBackgroundColor: Int,
+    systemTextColor: TextColor,
+    systemCustomTextColor: Int,
+    iconPackFilePath: String?,
+    // Modifier
+    modifier: Modifier = Modifier,
+    // Actions
+    onResetGrid: () -> Unit,
+) {
+    key(gridItem.id) {
+        val context = LocalContext.current
+
+        val currentGridItemTextColor = if (gridItem.override) {
+            gridItem.gridItemSettings.textColor
+        } else {
+            gridItemTextColor
+        }
+
+        val currentGridItemCustomTextColor = if (gridItem.override) {
+            gridItem.gridItemSettings.customTextColor
+        } else {
+            gridItemCustomTextColor
+        }
+
+        val isSelected = movingGridItemId == gridItem.id
+
+        val hasInteraction = isSelected && isVisibleOverlay
+
+        val alpha = when (val data = gridItem.data) {
+            is GridItemData.ApplicationInfo,
+            is GridItemData.Folder,
+            is GridItemData.ShortcutConfig,
+            is GridItemData.Widget,
+            -> if (hasInteraction) 0f else 1f
+
+            is GridItemData.ShortcutInfo -> {
+                if (hasInteraction) {
+                    0f
+                } else if (hasShortcutHostPermission && data.isEnabled) {
+                    1f
+                } else {
+                    0.3f
+                }
+            }
+        }
+
+        val folderIconTint = getTextColorFromBackgroundColor(
+            // Background Color
+            backgroundColor = folderBackgroundColor,
+            customBackgroundColor = customFolderBackgroundColor,
+            // Text Color
+            textColor = currentGridItemTextColor,
+            customTextColor = currentGridItemCustomTextColor,
+            systemCustomTextColor = systemCustomTextColor,
+            systemTextColor = systemTextColor,
+            // Default Color
+            defaultColor = MaterialTheme.colorScheme.onSurface,
+        )
+
+        val commonModifier = modifier
+            .fillMaxSize()
+            .padding(1.dp)
+            .gridItemSharedElement(
+                // Transition State
+                sharedTransitionScope = sharedTransitionScope,
+                sharedElementKey = SharedElementKey(
+                    id = gridItem.id,
+                    parent = parent,
+                ),
+                // Visibility Control
+                enabled = animations,
+                visible = !isScrollInProgress && !hasInteraction,
+            )
+            .alpha(alpha)
+
+        LaunchedEffect(
+            drag,
+            isMovingItemInFolder,
+            isVisibleFolders,
+        ) {
+            if ((drag == Drag.Cancel || drag == Drag.End) &&
+                isMovingItemInFolder &&
+                !isVisibleFolders
+            ) {
+                onResetGrid()
+            }
+        }
+
+        when (val data = gridItem.data) {
+            is GridItemData.ApplicationInfo -> {
+                val iconPath = getGridItemIconPath(
+                    data = data,
+                    iconPackFilePath = iconPackFilePath,
+                )
+
+                AsyncImage(
+                    model = Builder(context)
+                        .data(iconPath)
+                        .addLastModifiedToFileCacheKey(true)
+                        .size(Size.ORIGINAL)
+                        .build(),
+                    contentDescription = null,
+                    modifier = commonModifier,
+                )
+            }
+
+            is GridItemData.ShortcutConfig -> {
+                val iconPath = getGridItemIconPath(data = data)
+
+                AsyncImage(
+                    model = Builder(context)
+                        .data(iconPath)
+                        .addLastModifiedToFileCacheKey(true)
+                        .size(Size.ORIGINAL)
+                        .build(),
+                    contentDescription = null,
+                    modifier = commonModifier,
+                )
+            }
+
+            is GridItemData.ShortcutInfo -> {
+                val iconPath = getGridItemIconPath(data = data)
+
+                AsyncImage(
+                    model = Builder(context)
+                        .data(iconPath)
+                        .addLastModifiedToFileCacheKey(true)
+                        .size(Size.ORIGINAL)
+                        .build(),
+                    contentDescription = null,
+                    modifier = commonModifier,
+                )
+            }
+
+            is GridItemData.Folder -> {
+                val icon = data.icon
+
+                if (icon != null) {
+                    AsyncImage(
+                        model = Builder(context)
+                            .data(icon)
+                            .addLastModifiedToFileCacheKey(true)
+                            .size(Size.ORIGINAL)
+                            .build(),
+                        contentDescription = null,
+                        modifier = commonModifier,
+                    )
+                } else {
+                    Icon(
+                        modifier = commonModifier,
+                        imageVector = EblanLauncherIcons.Folder,
+                        contentDescription = null,
+                        tint = folderIconTint,
+                    )
+                }
+            }
+
+            else -> {
+                Unit
+            }
+        }
+    }
+}

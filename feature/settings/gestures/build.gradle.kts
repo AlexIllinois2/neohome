@@ -17,12 +17,12 @@
  */
 
 plugins {
-    alias(libs.plugins.com.eblan.launcher.feature)
-    alias(libs.plugins.com.eblan.launcher.libraryCompose)
+    alias(libs.plugins.com.github.alexillinois2.neohome.feature)
+    alias(libs.plugins.com.github.alexillinois2.neohome.libraryCompose)
 }
 
 android {
-    namespace = "com.eblan.launcher.feature.settings.gestures"
+    namespace = "com.github.AlexIllinois2.neohome.feature.settings.gestures"
 }
 
 dependencies {

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="warning">警告</string>
+    <string name="sync_data">同步数据</string>
+    <string name="keep_data_up_to_date">保持数据最新</string>
+    <string name="enable_or_disable_sync_data">启用或禁用数据同步</string>
+    <string name="lock_movement">锁定移动</string>
+    <string name="prevent_other_grid_items_from_moving">阻止其他网格项移动</string>
+    <string name="grid_item_animation">网格项动画</string>
+    <string name="enable_or_disable_animations">启用或禁用网格项动画</string>
+    <string name="clean_up_unused_icons_and_previews">清理未使用的图标和预览</string>
+    <string name="cache_description">应用图标（原始图标和主题图标）、自定义图标、图标包、小组件预览和快捷方式图标都会缓存在本地，以便更快加载。清理时会对照启动器数据检查这些文件，仅删除未使用的文件，例如已卸载应用的图标、已移除的自定义图标、已删除的图标包或未使用的图标变体。当前正在使用的文件会被保留。</string>
+    <string name="total_cache">缓存总量</string>
+    <string name="can_be_freed">可释放</string>
+    <string name="clean_up">清理</string>
+    <string name="cleaning_up">正在清理…</string>
+    <string name="nothing_to_clean_up">没有可清理的内容</string>
+    <string name="clean_cache">清理缓存</string>
+    <string name="clean_cache_on_launch">启动时清理缓存</string>
+    <string name="export_layout">导出桌面布局</string>
+    <string name="export_layout_description">将桌面布局和配置导出到文件</string>
+    <string name="import_layout">导入桌面布局</string>
+    <string name="import_layout_description">从文件导入桌面布局和配置</string>
+    <string name="import_layout_warning">导入将覆盖当前的桌面布局和配置，是否继续？</string>
+    <string name="import_action">导入</string>
+    <string name="layout_export_success">桌面布局已导出</string>
+    <string name="layout_import_success">桌面布局已导入</string>
+    <string name="layout_backup_failed">导出或导入桌面布局失败</string>
+</resources>

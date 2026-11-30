@@ -22,7 +22,7 @@ plugins {
     `kotlin-dsl`
 }
 
-group = "com.eblan.launcher.buildlogic"
+group = "com.github.AlexIllinois2.neohome.buildlogic"
 
 // Configure the build-logic plugins to target JDK 17
 // This matches the JDK used to build the project, and is not related to what is running on device.
@@ -62,42 +62,42 @@ tasks {
 gradlePlugin {
     plugins {
         register("androidApplication") {
-            id = "com.eblan.launcher.application"
+            id = "com.github.AlexIllinois2.neohome.application"
             implementationClass = "AndroidApplicationConventionPlugin"
         }
 
         register("androidLibrary") {
-            id = "com.eblan.launcher.library"
+            id = "com.github.AlexIllinois2.neohome.library"
             implementationClass = "AndroidLibraryConventionPlugin"
         }
 
         register("androidLibraryCompose") {
-            id = "com.eblan.launcher.libraryCompose"
+            id = "com.github.AlexIllinois2.neohome.libraryCompose"
             implementationClass = "AndroidLibraryComposeConventionPlugin"
         }
 
         register("androidFeature") {
-            id = "com.eblan.launcher.feature"
+            id = "com.github.AlexIllinois2.neohome.feature"
             implementationClass = "AndroidFeatureConventionPlugin"
         }
 
         register("androidHilt") {
-            id = "com.eblan.launcher.hilt"
+            id = "com.github.AlexIllinois2.neohome.hilt"
             implementationClass = "AndroidHiltConventionPlugin"
         }
 
         register("androidRoom") {
-            id = "com.eblan.launcher.room"
+            id = "com.github.AlexIllinois2.neohome.room"
             implementationClass = "AndroidRoomConventionPlugin"
         }
 
         register("jvmLibrary") {
-            id = "com.eblan.launcher.jvmLibrary"
+            id = "com.github.AlexIllinois2.neohome.jvmLibrary"
             implementationClass = "JvmLibraryConventionPlugin"
         }
 
         register("jvmBenchmarkLibrary") {
-            id = "com.eblan.launcher.jvmBenchmarkLibrary"
+            id = "com.github.AlexIllinois2.neohome.jvmBenchmarkLibrary"
             implementationClass = "JvmBenchmarkLibraryConventionPlugin"
         }
     }

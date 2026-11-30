@@ -17,7 +17,7 @@
  */
 
 plugins {
-    alias(libs.plugins.com.eblan.launcher.jvmLibrary)
+    alias(libs.plugins.com.github.alexillinois2.neohome.jvmLibrary)
     alias(libs.plugins.protobuf)
 }
 

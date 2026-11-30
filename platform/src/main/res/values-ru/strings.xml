@@ -16,7 +16,7 @@
   ~
   -->
 <resources>
-    <string name="accessibility_service_label">Yagni Launcher</string>
-    <string name="accessibility_service_description">Жестовые действия в Yagni Launcher</string>
-    <string name="notification_listener_service">Служба прослушивания уведомлений Yagni</string>
+    <string name="accessibility_service_label">neohome</string>
+    <string name="accessibility_service_description">Жестовые действия в neohome</string>
+    <string name="notification_listener_service">Служба прослушивания уведомлений neohome</string>
 </resources>

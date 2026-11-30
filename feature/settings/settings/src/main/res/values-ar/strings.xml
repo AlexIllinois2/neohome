@@ -16,7 +16,7 @@
   ~
   -->
 <resources>
-    <string name="choose_yagni_launcher">إختر مشغل Yagni</string>
+    <string name="choose_yagni_launcher">إختر مشغل neohome</string>
     <string name="default_launcher">المشغل الافتراضي</string>
     <string name="themes_icon_packs">السمات، حزم الايقونات</string>
     <string name="grid_icon_dock_and_more">تنسيق الشاشة، الايقونات، شريط التطبيقات السفلي</string>

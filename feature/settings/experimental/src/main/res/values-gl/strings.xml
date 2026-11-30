@@ -18,7 +18,7 @@
 <resources>
     <string name="warning">Aviso</string>
     <string name="disable_background_sync_description">
-    Desactivar a sincronización en segundo plano axuda a aforrar memoria e mantén o launcher máis lixeiro, pero tamén significa que o Yagni Launcher non actualizará automaticamente as túas aplicacións, widgets ou atallos.\n\nO teu caixón de aplicacións pode mostrar iconas desactualizadas, widgets que faltan ou atallos que xa non funcionan.
+    Desactivar a sincronización en segundo plano axuda a aforrar memoria e mantén o launcher máis lixeiro, pero tamén significa que o neohome non actualizará automaticamente as túas aplicacións, widgets ou atallos.\n\nO teu caixón de aplicacións pode mostrar iconas desactualizadas, widgets que faltan ou atallos que xa non funcionan.
 </string>
     <string name="sync_data">Sincronizar datos</string>
     <string name="keep_data_up_to_date">Manter os datos actualizados</string>

@@ -15,7 +15,7 @@
  *   limitations under the License.
  *
  */
-import com.eblan.launcher.libs
+import com.github.AlexIllinois2.neohome.libs
 
 /*
  *
@@ -36,12 +36,12 @@ import com.eblan.launcher.libs
  */
 
 plugins {
-    alias(libs.plugins.com.eblan.launcher.library)
-    alias(libs.plugins.com.eblan.launcher.libraryCompose)
+    alias(libs.plugins.com.github.alexillinois2.neohome.library)
+    alias(libs.plugins.com.github.alexillinois2.neohome.libraryCompose)
 }
 
 android {
-    namespace = "com.eblan.launcher.ui"
+    namespace = "com.github.AlexIllinois2.neohome.ui"
 }
 
 dependencies {

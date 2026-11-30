@@ -17,13 +17,13 @@
  */
 
 plugins {
-    alias(libs.plugins.com.eblan.launcher.library)
-    alias(libs.plugins.com.eblan.launcher.hilt)
-    alias(libs.plugins.com.eblan.launcher.room)
+    alias(libs.plugins.com.github.alexillinois2.neohome.library)
+    alias(libs.plugins.com.github.alexillinois2.neohome.hilt)
+    alias(libs.plugins.com.github.alexillinois2.neohome.room)
 }
 
 android {
-    namespace = "com.eblan.launcher.data.room"
+    namespace = "com.github.AlexIllinois2.neohome.data.room"
 
     defaultConfig {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

@@ -19,7 +19,7 @@
     <string name="add_tag">Add Tag</string>
     <string name="tag_is_not_valid">Tag is not valid</string>
     <string name="update_tag">Update Tag</string>
-    <string name="hide_from_drawer">Hide From Drawer</string>
-    <string name="view_hidden_apps_in_app_drawer_settings">View hidden apps in App Drawer settings</string>
+    <string name="hide_from_drawer">Hide From Home Screen</string>
+    <string name="view_hidden_apps_in_app_drawer_settings">Hidden apps can be searched and restored from Search</string>
     <string name="tags">Tags</string>
 </resources>

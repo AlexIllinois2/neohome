@@ -17,7 +17,7 @@
  */
 
 import androidx.room.gradle.RoomExtension
-import com.eblan.launcher.libs
+import com.github.AlexIllinois2.neohome.libs
 import com.google.devtools.ksp.gradle.KspExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project

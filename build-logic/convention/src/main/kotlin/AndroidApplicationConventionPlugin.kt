@@ -17,9 +17,9 @@
  */
 
 import com.android.build.api.dsl.ApplicationExtension
-import com.eblan.launcher.configureAndroid
-import com.eblan.launcher.configureCompose
-import com.eblan.launcher.libs
+import com.github.AlexIllinois2.neohome.configureAndroid
+import com.github.AlexIllinois2.neohome.configureCompose
+import com.github.AlexIllinois2.neohome.libs
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure

@@ -16,6 +16,6 @@
   ~
   -->
 <resources>
-    <string name="app_name">Yagni Launcher</string>
-    <string name="action_name">Действие Yagni</string>
+    <string name="app_name">neohome</string>
+    <string name="action_name">Действие neohome</string>
 </resources>

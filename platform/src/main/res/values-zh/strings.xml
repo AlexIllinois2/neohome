@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_service_label">neohome</string>
+    <string name="accessibility_service_description">neohome 手势操作</string>
+    <string name="notification_listener_service">neohome 通知监听服务</string>
+</resources>

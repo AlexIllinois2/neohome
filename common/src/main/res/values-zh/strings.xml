@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="save">保存</string>
+    <string name="settings">设置</string>
+    <string name="experimental">实验性功能</string>
+    <string name="custom_label">自定义名称</string>
+    <string name="background_color">背景颜色</string>
+    <string name="gestures">手势</string>
+    <string name="columns_is_not_valid">列数无效</string>
+    <string name="grid">网格</string>
+    <string name="columns">列数</string>
+    <string name="update">更新</string>
+    <string name="none">无</string>
+    <string name="home">桌面</string>
+    <string name="general">通用</string>
+    <string name="system">系统</string>
+    <string name="edit">编辑 %1$s</string>
+    <string name="add">添加</string>
+    <string name="okay">确定</string>
+    <string name="custom_label_is_not_valid">自定义名称无效</string>
+    <string name="rows_is_not_valid">行数无效</string>
+    <string name="search_applications">搜索应用</string>
+    <string name="dark">深色</string>
+    <string name="app_drawer">应用抽屉</string>
+    <string name="rows">行数</string>
+    <string name="light">浅色</string>
+    <string name="cancel">取消</string>
+    <string name="edit_label">编辑名称</string>
+    <string name="label">名称</string>
+    <string name="label_is_not_valid">名称无效</string>
+    <string name="folders">文件夹</string>
+    <string name="folder">文件夹</string>
+    <string name="custom">自定义</string>
+    <string name="cache">缓存</string>
+    <string name="add_applications">添加应用</string>
+    <string name="add_applications_to_folder">向此文件夹添加应用</string>
+</resources>

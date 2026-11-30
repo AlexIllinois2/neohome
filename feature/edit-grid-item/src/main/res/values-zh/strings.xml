@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="custom_short_label">自定义短名称</string>
+    <string name="grid_item_actions">网格项操作</string>
+    <string name="override">覆盖</string>
+    <string name="override_the_grid_item_settings">覆盖网格项设置</string>
+</resources>

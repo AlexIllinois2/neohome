@@ -17,17 +17,22 @@
  */
 
 plugins {
-    alias(libs.plugins.com.eblan.launcher.library)
-    alias(libs.plugins.com.eblan.launcher.hilt)
+    alias(libs.plugins.com.github.alexillinois2.neohome.library)
+    alias(libs.plugins.com.github.alexillinois2.neohome.hilt)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
-    namespace = "com.eblan.launcher.data.repository"
+    namespace = "com.github.AlexIllinois2.neohome.data.repository"
 }
 
 dependencies {
     // Projects
     implementation(projects.data.datastore)
     implementation(projects.data.room)
+    implementation(projects.domain.common)
     implementation(projects.domain.repository)
+
+    // Libraries
+    implementation(libs.kotlinx.serialization.json)
 }

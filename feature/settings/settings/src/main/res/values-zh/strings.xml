@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="choose_yagni_launcher">选择 neohome</string>
+    <string name="default_launcher">默认启动器</string>
+    <string name="themes_icon_packs">主题、图标包</string>
+    <string name="grid_icon_dock_and_more">网格、图标、Dock</string>
+    <string name="columns_and_rows_count">列数与行数</string>
+    <string name="swipe_gesture_actions">滑动手势操作</string>
+    <string name="advanced_options_for_power_users">面向高级用户的选项</string>
+    <string name="thank_you_for_using_yagni_launcher_alpha">感谢使用 neohome Alpha！</string>
+    <string name="support_on_ko_fi">在 Ko-Fi 上支持</string>
+    <string name="star_on_github">在 GitHub 上加星</string>
+    <string name="note_this_informational_card_will_be_removed_in_future_stable_releases">注：此信息卡片将在未来的稳定版本中移除</string>
+    <string name="corner_radius_background_color_and_more">圆角半径、背景颜色等</string>
+</resources>

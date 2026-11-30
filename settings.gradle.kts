@@ -22,7 +22,7 @@ dependencyResolutionManagement {
 }
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
-rootProject.name = "YagniLauncher"
+rootProject.name = "neohome"
 include(":app")
 include(":common")
 include(":design-system")
@@ -42,7 +42,6 @@ include(":feature:edit-folder-application-info")
 include(":feature:edit-grid-item")
 include(":feature:home")
 include(":feature:pin")
-include(":feature:settings:app-drawer")
 include(":feature:settings:experimental")
 include(":feature:settings:folder")
 include(":feature:settings:general")

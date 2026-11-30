@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_tag">添加标签</string>
+    <string name="tag_is_not_valid">标签无效</string>
+    <string name="update_tag">更新标签</string>
+    <string name="hide_from_drawer">从桌面隐藏</string>
+    <string name="view_hidden_apps_in_app_drawer_settings">可在搜索中查找并恢复隐藏应用</string>
+    <string name="tags">标签</string>
+</resources>

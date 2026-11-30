@@ -16,16 +16,16 @@
  *
  */
 plugins {
-    alias(libs.plugins.com.eblan.launcher.application)
-    alias(libs.plugins.com.eblan.launcher.hilt)
+    alias(libs.plugins.com.github.alexillinois2.neohome.application)
+    alias(libs.plugins.com.github.alexillinois2.neohome.hilt)
     alias(libs.plugins.kotlin.serialization)
 }
 
 android {
-    namespace = "com.eblan.launcher"
+    namespace = "com.github.AlexIllinois2.neohome"
 
     defaultConfig {
-        applicationId = "com.eblan.launcher"
+        applicationId = "com.github.AlexIllinois2.neohome"
         versionCode = 117
         versionName = "1.1.7-alpha"
 
@@ -33,10 +33,6 @@ android {
     }
 
     buildTypes {
-        debug {
-            applicationIdSuffix = ".debug"
-        }
-
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -62,7 +58,6 @@ dependencies {
     implementation(projects.feature.editGridItem)
     implementation(projects.feature.home)
     implementation(projects.feature.pin)
-    implementation(projects.feature.settings.appDrawer)
     implementation(projects.feature.settings.experimental)
     implementation(projects.feature.settings.folder)
     implementation(projects.feature.settings.general)

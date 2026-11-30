@@ -20,10 +20,32 @@ package com.github.AlexIllinois2.neohome.feature.home.component
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.sp
 import com.github.AlexIllinois2.neohome.domain.model.grid.LayoutType
+
+/**
+ * 标签区域固定占满 [maxLines] 行高度：无论名称实际占几行，图标位置都不变，
+ * 网格内所有图标保持水平对齐。
+ *
+ * 用 [heightIn] 下限而不是精确高度：中文字体自然行高大于 lineHeight 且首行顶部
+ * 留白不会被裁剪，精确高度会偏小，触发按高度省略，把两行标签压成一行。
+ */
+@Composable
+internal fun Modifier.gridItemLabelHeight(
+    maxLines: Int,
+    textSize: Int,
+): Modifier {
+    val labelHeight = with(LocalDensity.current) {
+        (maxLines * textSize * 1.2f + textSize * 0.5f).sp.toDp()
+    }
+
+    return heightIn(min = labelHeight)
+}
 
 @Composable
 internal fun GridItemLayoutType(

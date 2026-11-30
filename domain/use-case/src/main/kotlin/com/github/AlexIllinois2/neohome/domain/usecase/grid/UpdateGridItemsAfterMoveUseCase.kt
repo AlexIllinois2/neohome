@@ -19,6 +19,7 @@ package com.github.AlexIllinois2.neohome.domain.usecase.grid
 
 import com.github.AlexIllinois2.neohome.domain.common.Dispatcher
 import com.github.AlexIllinois2.neohome.domain.common.EblanDispatchers
+import com.github.AlexIllinois2.neohome.domain.model.grid.Associate
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItem
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemData
 import com.github.AlexIllinois2.neohome.domain.model.grid.MoveGridItemResult
@@ -27,6 +28,7 @@ import com.github.AlexIllinois2.neohome.domain.repository.GridRepository
 import com.github.AlexIllinois2.neohome.domain.repository.UserDataRepository
 import com.github.AlexIllinois2.neohome.domain.usecase.folder.CleanupFolderGridItemsUseCase
 import com.github.AlexIllinois2.neohome.domain.usecase.folder.asPreviewFolders
+import com.github.AlexIllinois2.neohome.domain.usecase.page.CompactEmptyPagesUseCase
 import com.github.AlexIllinois2.neohome.domain.usecase.util.getRecursiveFolderGridItems
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
@@ -40,6 +42,7 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
     private val folderGridItemRepository: FolderGridItemRepository,
     private val userDataRepository: UserDataRepository,
     private val cleanupFolderGridItemsUseCase: CleanupFolderGridItemsUseCase,
+    private val compactEmptyPagesUseCase: CompactEmptyPagesUseCase,
     @param:Dispatcher(EblanDispatchers.Default) private val defaultDispatcher: CoroutineDispatcher,
 ) {
     /**
@@ -95,6 +98,11 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
 
                 cleanupFolderGridItemsUseCase()
             }
+
+            // 图标移走后可能产生空页；拖动会跨桌面/dock，两侧都要折叠。
+            compactEmptyPagesUseCase(Associate.Grid)
+
+            compactEmptyPagesUseCase(Associate.Dock)
         }
     }
 

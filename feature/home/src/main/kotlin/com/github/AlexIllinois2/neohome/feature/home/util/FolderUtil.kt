@@ -18,6 +18,9 @@
 package com.github.AlexIllinois2.neohome.feature.home.util
 
 import android.graphics.RectF
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -25,6 +28,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.github.AlexIllinois2.neohome.domain.grid.getPageIndicatorHeight
+import com.github.AlexIllinois2.neohome.domain.model.userdata.IconShape
 import com.github.AlexIllinois2.neohome.domain.model.userdata.PageIndicatorType
 import com.github.AlexIllinois2.neohome.domain.usecase.util.FOLDER_PREVIEW_COLUMNS
 import com.github.AlexIllinois2.neohome.domain.usecase.util.FOLDER_PREVIEW_ROWS
@@ -34,6 +38,16 @@ import com.github.AlexIllinois2.neohome.feature.home.model.FolderPopupLayoutInfo
 import com.github.AlexIllinois2.neohome.feature.home.model.PageDirection
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
+
+/** 文件夹默认预览背景跟随全局图标形状：圆形图标设置下文件夹也是圆形。 */
+internal fun getFolderPreviewShape(
+    iconShape: IconShape,
+    folderCornerRadius: Int,
+): Shape = if (iconShape == IconShape.Circle) {
+    CircleShape
+} else {
+    RoundedCornerShape(folderCornerRadius.dp)
+}
 
 internal fun getAnimatedRect(
     // Animation Progress

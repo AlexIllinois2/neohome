@@ -692,6 +692,7 @@ private fun Success(
                     lockMovement = homeData.userData.experimentalSettings.lockMovement,
                     gridItemAnimation = homeData.userData.experimentalSettings.gridItemAnimation,
                     textColor = textColor,
+                    iconShape = homeData.userData.generalSettings.iconShape,
                     // System Features
                     hasSystemFeatureAppWidgets = homeData.hasSystemFeatureAppWidgets,
                     hasShortcutHostPermission = homeData.hasShortcutHostPermission,
@@ -807,6 +808,7 @@ private fun Success(
                     folderCornerRadius = homeData.userData.folderSettings.folderCornerRadius,
                     // Appearance
                     textColor = textColor,
+                    iconShape = homeData.userData.generalSettings.iconShape,
                     folderBackgroundColor = homeData.userData.folderSettings.folderBackgroundColor,
                     customFolderBackgroundColor = homeData.userData.folderSettings.customFolderBackgroundColor,
                     folderBorderColor = homeData.userData.folderSettings.folderBorderColor,
@@ -835,6 +837,7 @@ private fun Success(
                     folderCornerRadius = homeData.userData.folderSettings.folderCornerRadius,
                     // Appearance
                     textColor = textColor,
+                    iconShape = homeData.userData.generalSettings.iconShape,
                     systemCustomTextColor = homeData.userData.homeSettings.dockGridItemSettings.customTextColor,
                     folderBackgroundColor = homeData.userData.folderSettings.folderBackgroundColor,
                     customFolderBackgroundColor = homeData.userData.folderSettings.customFolderBackgroundColor,

@@ -84,6 +84,7 @@ import com.github.AlexIllinois2.neohome.domain.model.grid.Associate
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemSettings
 import com.github.AlexIllinois2.neohome.domain.model.home.PageItem
 import com.github.AlexIllinois2.neohome.domain.model.userdata.BackgroundColor
+import com.github.AlexIllinois2.neohome.domain.model.userdata.IconShape
 import com.github.AlexIllinois2.neohome.domain.model.userdata.PageIndicatorType
 import com.github.AlexIllinois2.neohome.domain.model.userdata.TextColor
 import com.github.AlexIllinois2.neohome.feature.home.component.GridLayout
@@ -116,6 +117,7 @@ internal fun EditGridPageScreen(
     folderCornerRadius: Int,
     // Appearance
     textColor: TextColor,
+    iconShape: IconShape,
     folderBackgroundColor: BackgroundColor,
     customFolderBackgroundColor: Int,
     folderBorderColor: BackgroundColor,
@@ -279,6 +281,7 @@ internal fun EditGridPageScreen(
                                             folderPopupGridItems = folderPopupGridItems,
                                             hasShortcutHostPermission = hasShortcutHostPermission,
                                             textColor = textColor,
+                                            iconShape = iconShape,
                                             systemCustomTextColor = systemCustomTextColor,
                                             folderBackgroundColor = folderBackgroundColor,
                                             customFolderBackgroundColor = customFolderBackgroundColor,
@@ -334,6 +337,7 @@ internal fun EditDockGridPageScreen(
     folderCornerRadius: Int,
     // Appearance
     textColor: TextColor,
+    iconShape: IconShape,
     systemCustomTextColor: Int,
     folderBackgroundColor: BackgroundColor,
     customFolderBackgroundColor: Int,
@@ -487,6 +491,7 @@ internal fun EditDockGridPageScreen(
                                     folderPopupGridItems = folderPopupGridItems,
                                     hasShortcutHostPermission = hasShortcutHostPermission,
                                     textColor = textColor,
+                                    iconShape = iconShape,
                                     systemCustomTextColor = systemCustomTextColor,
                                     folderBackgroundColor = folderBackgroundColor,
                                     customFolderBackgroundColor = customFolderBackgroundColor,

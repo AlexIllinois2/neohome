@@ -28,6 +28,7 @@ import com.github.AlexIllinois2.neohome.domain.repository.GridRepository
 import com.github.AlexIllinois2.neohome.domain.repository.UserDataRepository
 import com.github.AlexIllinois2.neohome.domain.usecase.folder.CleanupFolderGridItemsUseCase
 import com.github.AlexIllinois2.neohome.domain.usecase.folder.asPreviewFolders
+import com.github.AlexIllinois2.neohome.domain.usecase.page.CompactEmptyPagesUseCase
 import com.github.AlexIllinois2.neohome.domain.usecase.util.deleteGridItemData
 import com.github.AlexIllinois2.neohome.domain.usecase.util.toGridItems
 import kotlinx.coroutines.CoroutineDispatcher
@@ -44,6 +45,7 @@ class DeleteGridItemUseCase @Inject constructor(
     private val launcherAppsWrapper: LauncherAppsWrapper,
     private val folderGridItemRepository: FolderGridItemRepository,
     private val cleanupFolderGridItemsUseCase: CleanupFolderGridItemsUseCase,
+    private val compactEmptyPagesUseCase: CompactEmptyPagesUseCase,
     @param:Dispatcher(EblanDispatchers.Default) private val defaultDispatcher: CoroutineDispatcher,
 ) {
     /**
@@ -93,6 +95,9 @@ class DeleteGridItemUseCase @Inject constructor(
                 launcherAppsWrapper = launcherAppsWrapper,
             )
         }
+
+        // 图标删除后可能产生空页，折叠掉避免残留空白桌面。
+        compactEmptyPagesUseCase(gridItem.associate)
     }
 
     /**

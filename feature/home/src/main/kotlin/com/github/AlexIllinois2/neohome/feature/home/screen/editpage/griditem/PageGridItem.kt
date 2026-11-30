@@ -26,6 +26,7 @@ import com.github.AlexIllinois2.neohome.domain.model.grid.GridItem
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemData
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemSettings
 import com.github.AlexIllinois2.neohome.domain.model.userdata.BackgroundColor
+import com.github.AlexIllinois2.neohome.domain.model.userdata.IconShape
 import com.github.AlexIllinois2.neohome.domain.model.userdata.TextColor
 import com.github.AlexIllinois2.neohome.feature.home.util.getGridItemTextColor
 import com.github.AlexIllinois2.neohome.feature.home.util.getHorizontalAlignment
@@ -42,6 +43,7 @@ internal fun PageGridItem(
     hasShortcutHostPermission: Boolean,
     // Colors
     textColor: TextColor,
+    iconShape: IconShape,
     systemCustomTextColor: Int,
     folderBackgroundColor: BackgroundColor,
     customFolderBackgroundColor: Int,
@@ -80,7 +82,8 @@ internal fun PageGridItem(
     val verticalAlignment =
         getVerticalAlignment(currentGridItemSettings.verticalAlignment)
 
-    val maxLines = if (currentGridItemSettings.singleLineLabel) 1 else Int.MAX_VALUE
+    // 多行标签最多显示 2 行，标签区域高度固定，图标不随行数移动。
+    val maxLines = if (currentGridItemSettings.singleLineLabel) 1 else 2
 
     when (val data = gridItem.data) {
         is GridItemData.ApplicationInfo ->
@@ -136,6 +139,7 @@ internal fun PageGridItem(
                 maxLines = maxLines,
                 // Appearance and Colors
                 textColor = currentTextColor,
+                iconShape = iconShape,
                 folderBackgroundColor = folderBackgroundColor,
                 customFolderBackgroundColor = customFolderBackgroundColor,
                 folderBorderColor = folderBorderColor,

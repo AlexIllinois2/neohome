@@ -64,9 +64,9 @@ import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemData
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemSettings
 import com.github.AlexIllinois2.neohome.domain.model.userdata.EblanActionType
 import com.github.AlexIllinois2.neohome.feature.home.component.GridItemLayoutType
+import com.github.AlexIllinois2.neohome.feature.home.component.gridItemLabelHeight
 import com.github.AlexIllinois2.neohome.feature.home.component.gridItemSharedElement
 import com.github.AlexIllinois2.neohome.feature.home.component.swipeGestures
-import com.github.AlexIllinois2.neohome.feature.home.component.whiteBox
 import com.github.AlexIllinois2.neohome.feature.home.model.SharedElementKey
 import com.github.AlexIllinois2.neohome.feature.home.util.getGridItemBackgroundColor
 import com.github.AlexIllinois2.neohome.feature.home.util.getGridItemIconPath
@@ -91,9 +91,7 @@ internal fun InteractiveApplicationInfoGridItem(
     // Appearance
     textColor: Color,
     maxLines: Int,
-    isVisibleFolders: Boolean,
     isVisibleOverlay: Boolean,
-    isVisibleWhiteBox: Boolean,
     // Shared Transition
     sharedTransitionScope: SharedTransitionScope,
     sharedElementKey: SharedElementKey,
@@ -145,10 +143,6 @@ internal fun InteractiveApplicationInfoGridItem(
                 customBackgroundColor = gridItemSettings.customBackgroundColor,
             ),
             shape = RoundedCornerShape(gridItemSettings.cornerRadius.dp),
-        )
-        .whiteBox(
-            textColor = textColor,
-            visible = isVisibleWhiteBox && !isVisibleFolders,
         )
         .run {
             if (!isVisibleOverlay) {
@@ -258,6 +252,10 @@ internal fun InteractiveApplicationInfoGridItem(
         Text(
             modifier = Modifier
                 .padding(gridItemSettings.textPadding.dp)
+                .gridItemLabelHeight(
+                    maxLines = maxLines,
+                    textSize = gridItemSettings.textSize,
+                )
                 .alpha(alpha),
             text = label,
             color = textColor,
@@ -273,6 +271,10 @@ internal fun InteractiveApplicationInfoGridItem(
         Text(
             modifier = Modifier
                 .padding(gridItemSettings.textPadding.dp)
+                .gridItemLabelHeight(
+                    maxLines = maxLines,
+                    textSize = gridItemSettings.textSize,
+                )
                 .then(iconModifier)
                 .alpha(alpha),
             text = label,

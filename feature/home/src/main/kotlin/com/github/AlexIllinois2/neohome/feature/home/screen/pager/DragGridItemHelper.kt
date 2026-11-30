@@ -514,6 +514,53 @@ private fun getStartPosition(
     return startColumn to startRow
 }
 
+internal data class DragTargetCell(
+    val startColumn: Int,
+    val startRow: Int,
+    val columnSpan: Int,
+    val rowSpan: Int,
+)
+
+/**
+ * 拖拽目标格：用与拖落逻辑相同的坐标系和格子尺寸算出行列下标，
+ * 供边框每帧直接跟随手指，不经过落库刷新。
+ */
+internal fun calculateDragTargetCell(
+    // Grid Dimensions
+    columns: Int,
+    rows: Int,
+    // Drag Coordinates
+    dragX: Int,
+    dragY: Int,
+    // Cell Dimensions
+    cellWidth: Int,
+    cellHeight: Int,
+    // Span
+    columnSpan: Int,
+    rowSpan: Int,
+): DragTargetCell {
+    val safeColumnSpan = columnSpan.coerceIn(1, columns)
+    val safeRowSpan = rowSpan.coerceIn(1, rows)
+
+    val (startColumn, startRow) = getStartPosition(
+        x = dragX,
+        y = dragY,
+        cellWidth = cellWidth,
+        cellHeight = cellHeight,
+        columns = columns,
+        rows = rows,
+        columnSpan = safeColumnSpan,
+        rowSpan = safeRowSpan,
+    )
+
+    return DragTargetCell(
+        startColumn = startColumn,
+        startRow = startRow,
+        columnSpan = safeColumnSpan,
+        rowSpan = safeRowSpan,
+    )
+}
+
 private fun calculateMovingFolderGridItem(
     // Grid Items
     movingGridItem: GridItem,

@@ -19,6 +19,7 @@ package com.github.AlexIllinois2.neohome.domain.usecase.launcherapps
 
 import com.github.AlexIllinois2.neohome.domain.common.Dispatcher
 import com.github.AlexIllinois2.neohome.domain.common.EblanDispatchers
+import com.github.AlexIllinois2.neohome.domain.model.grid.Associate
 import com.github.AlexIllinois2.neohome.domain.repository.ApplicationInfoGridItemRepository
 import com.github.AlexIllinois2.neohome.domain.repository.EblanAppWidgetProviderInfoRepository
 import com.github.AlexIllinois2.neohome.domain.repository.EblanApplicationInfoRepository
@@ -32,6 +33,7 @@ import com.github.AlexIllinois2.neohome.domain.repository.UserDataRepository
 import com.github.AlexIllinois2.neohome.domain.repository.WidgetGridItemRepository
 import com.github.AlexIllinois2.neohome.domain.usecase.folder.CleanupFolderEblanApplicationInfosUseCase
 import com.github.AlexIllinois2.neohome.domain.usecase.folder.CleanupFolderGridItemsUseCase
+import com.github.AlexIllinois2.neohome.domain.usecase.page.CompactEmptyPagesUseCase
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -52,6 +54,7 @@ class RemovePackageUseCase @Inject constructor(
     private val gridRepository: GridRepository,
     private val cleanupFolderGridItemsUseCase: CleanupFolderGridItemsUseCase,
     private val cleanupFolderEblanApplicationInfosUseCase: CleanupFolderEblanApplicationInfosUseCase,
+    private val compactEmptyPagesUseCase: CompactEmptyPagesUseCase,
     @param:Dispatcher(EblanDispatchers.IO) private val ioDispatcher: CoroutineDispatcher,
 ) {
     /**
@@ -129,6 +132,11 @@ class RemovePackageUseCase @Inject constructor(
                     generalSettings.copy(iconPackPackageName = ""),
                 )
             }
+
+            // 卸载清空的页折叠掉，避免残留空白桌面。
+            compactEmptyPagesUseCase(Associate.Grid)
+
+            compactEmptyPagesUseCase(Associate.Dock)
         }
     }
 }

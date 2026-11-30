@@ -32,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -50,9 +49,9 @@ import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemData
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemSettings
 import com.github.AlexIllinois2.neohome.domain.model.grid.MoveGridItemResult
 import com.github.AlexIllinois2.neohome.domain.model.userdata.BackgroundColor
+import com.github.AlexIllinois2.neohome.domain.model.userdata.IconShape
 import com.github.AlexIllinois2.neohome.domain.model.userdata.TextColor
 import com.github.AlexIllinois2.neohome.feature.home.component.gridItemSharedElement
-import com.github.AlexIllinois2.neohome.feature.home.component.whiteBox
 import com.github.AlexIllinois2.neohome.feature.home.model.Drag
 import com.github.AlexIllinois2.neohome.feature.home.model.SharedElementKey
 import com.github.AlexIllinois2.neohome.feature.home.util.getGridItemLabel
@@ -79,6 +78,7 @@ internal fun InteractiveGridItem(
     topOffset: Int,
     // Styling and Appearance
     textColor: TextColor,
+    iconShape: IconShape,
     folderCornerRadius: Int,
     folderBackgroundColor: BackgroundColor,
     customFolderBackgroundColor: Int,
@@ -95,7 +95,6 @@ internal fun InteractiveGridItem(
     hasShortcutHostPermission: Boolean,
     isScrollInProgress: Boolean,
     isVisibleOverlay: Boolean,
-    isVisibleFolderGridItems: Boolean,
     isVisibleFolder: Boolean,
     lockMovement: Boolean,
     isDragging: Boolean,
@@ -143,8 +142,6 @@ internal fun InteractiveGridItem(
 
     val hasInteraction = isSelected && isVisibleOverlay
 
-    val isVisibleWhiteBox = hasInteraction && drag == Drag.Dragging
-
     val sourceBounds = getSourceBounds(
         // Grid Item
         gridItem = gridItem,
@@ -165,7 +162,8 @@ internal fun InteractiveGridItem(
     val verticalAlignment =
         getVerticalAlignment(currentGridItemSettings.verticalAlignment)
 
-    val maxLines = if (currentGridItemSettings.singleLineLabel) 1 else Int.MAX_VALUE
+    // 多行标签最多显示 2 行，标签区域高度固定，图标不随行数移动。
+    val maxLines = if (currentGridItemSettings.singleLineLabel) 1 else 2
 
     LaunchedEffect(
         key1 = drag,
@@ -196,9 +194,7 @@ internal fun InteractiveGridItem(
                 // Appearance
                 textColor = currentTextColor,
                 maxLines = maxLines,
-                isVisibleFolders = isVisibleFolderGridItems,
                 isVisibleOverlay = isVisibleOverlay,
-                isVisibleWhiteBox = isVisibleWhiteBox,
                 // Shared Transition
                 sharedTransitionScope = sharedTransitionScope,
                 sharedElementKey = sharedElementKey,
@@ -227,9 +223,7 @@ internal fun InteractiveGridItem(
                 hasInteraction = hasInteraction,
                 isScrollInProgress = isScrollInProgress,
                 // Appearance
-                textColor = currentTextColor,
                 isVisibleOverlay = isVisibleOverlay,
-                isVisibleWhiteBox = isVisibleWhiteBox,
                 animations = animations,
                 modifier = modifier,
                 // Callback
@@ -246,10 +240,8 @@ internal fun InteractiveGridItem(
                 // State
                 hasShortcutHostPermission = hasShortcutHostPermission,
                 isScrollInProgress = isScrollInProgress,
-                isVisibleFolders = isVisibleFolderGridItems,
                 isVisibleOverlay = isVisibleOverlay,
                 hasInteraction = hasInteraction,
-                isVisibleWhiteBox = isVisibleWhiteBox,
                 animations = animations,
                 // Appearance
                 textColor = currentTextColor,
@@ -290,7 +282,6 @@ internal fun InteractiveGridItem(
                 isVisibleOverlay = isVisibleOverlay,
                 isDragging = isDragging,
                 hasInteraction = hasInteraction,
-                isVisibleWhiteBox = isVisibleWhiteBox,
                 hasShortcutHostPermission = hasShortcutHostPermission,
                 animations = animations,
                 moveGridItemResult = moveGridItemResult,
@@ -298,6 +289,7 @@ internal fun InteractiveGridItem(
                 lockMovement = lockMovement,
                 // Appearance
                 textColor = currentTextColor,
+                iconShape = iconShape,
                 folderCornerRadius = folderCornerRadius,
                 folderBackgroundColor = folderBackgroundColor,
                 customFolderBackgroundColor = customFolderBackgroundColor,
@@ -330,10 +322,8 @@ internal fun InteractiveGridItem(
                 gridItemSettings = currentGridItemSettings,
                 // State Flags
                 isScrollInProgress = isScrollInProgress,
-                isVisibleFolders = isVisibleFolderGridItems,
                 isVisibleOverlay = isVisibleOverlay,
                 hasInteraction = hasInteraction,
-                isVisibleWhiteBox = isVisibleWhiteBox,
                 animations = animations,
                 // Appearance and Styling
                 textColor = currentTextColor,
@@ -368,9 +358,7 @@ private fun InteractiveWidgetGridItem(
     hasInteraction: Boolean,
     isScrollInProgress: Boolean,
     // Appearance
-    textColor: Color,
     isVisibleOverlay: Boolean,
-    isVisibleWhiteBox: Boolean,
     animations: Boolean,
     modifier: Modifier = Modifier,
     // Callback
@@ -398,8 +386,7 @@ private fun InteractiveWidgetGridItem(
 
     Box(
         modifier = modifier
-            .fillMaxSize()
-            .whiteBox(textColor = textColor, visible = isVisibleWhiteBox),
+            .fillMaxSize(),
     ) {
         val commonModifier = Modifier
             .matchParentSize()

@@ -19,14 +19,15 @@ package com.github.AlexIllinois2.neohome.feature.home.screen.editpage.griditem
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -48,11 +49,13 @@ import com.github.AlexIllinois2.neohome.domain.model.grid.GridItem
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemData
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemSettings
 import com.github.AlexIllinois2.neohome.domain.model.userdata.BackgroundColor
+import com.github.AlexIllinois2.neohome.domain.model.userdata.IconShape
 import com.github.AlexIllinois2.neohome.domain.model.userdata.TextColor
 import com.github.AlexIllinois2.neohome.feature.home.component.GridItemLayoutType
 import com.github.AlexIllinois2.neohome.feature.home.component.PreviewFolderGridLayout
 import com.github.AlexIllinois2.neohome.feature.home.util.getBackgroundColor
 import com.github.AlexIllinois2.neohome.feature.home.util.getFolderBorderColor
+import com.github.AlexIllinois2.neohome.feature.home.util.getFolderPreviewShape
 import com.github.AlexIllinois2.neohome.feature.home.util.getGridItemBackgroundColor
 import com.github.AlexIllinois2.neohome.feature.home.util.getGridItemIconPath
 import com.github.AlexIllinois2.neohome.feature.home.util.getTextColorFromBackgroundColor
@@ -69,6 +72,7 @@ internal fun FolderGridItem(
     maxLines: Int,
     // Appearance and Colors
     textColor: Color,
+    iconShape: IconShape,
     folderBackgroundColor: BackgroundColor,
     customFolderBackgroundColor: Int,
     folderBorderColor: BackgroundColor,
@@ -116,21 +120,34 @@ internal fun FolderGridItem(
                 modifier = commonModifier,
             )
         } else {
-            Surface(
-                modifier = commonModifier,
-                shape = RoundedCornerShape(folderCornerRadius.dp),
-                border = BorderStroke(
-                    width = folderBorderWidth.dp,
-                    color = getFolderBorderColor(
-                        folderBorderColor = folderBorderColor,
-                        customFolderBorderColor = customFolderBorderColor,
+            // 用背景+边框代替 Surface：Surface 带 border 会把内容裁切成形状，
+            // 圆形会切掉预览网格里的小图标，这里只画圆背景不裁切内容。
+            Box(
+                modifier = commonModifier
+                    .background(
+                        color = getBackgroundColor(
+                            backgroundColor = folderBackgroundColor,
+                            customBackgroundColor = customFolderBackgroundColor,
+                            defaultColor = MaterialTheme.colorScheme.surface,
+                        ),
+                        shape = getFolderPreviewShape(
+                            iconShape = iconShape,
+                            folderCornerRadius = folderCornerRadius,
+                        ),
+                    )
+                    .border(
+                        border = BorderStroke(
+                            width = folderBorderWidth.dp,
+                            color = getFolderBorderColor(
+                                folderBorderColor = folderBorderColor,
+                                customFolderBorderColor = customFolderBorderColor,
+                            ),
+                        ),
+                        shape = getFolderPreviewShape(
+                            iconShape = iconShape,
+                            folderCornerRadius = folderCornerRadius,
+                        ),
                     ),
-                ),
-                color = getBackgroundColor(
-                    backgroundColor = folderBackgroundColor,
-                    customBackgroundColor = customFolderBackgroundColor,
-                    defaultColor = MaterialTheme.colorScheme.surface,
-                ),
             ) {
                 PreviewFolderGridLayout(
                     // Data

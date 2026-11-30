@@ -20,15 +20,16 @@ package com.github.AlexIllinois2.neohome.feature.home.screen.pager.griditem
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,17 +70,19 @@ import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemSettings
 import com.github.AlexIllinois2.neohome.domain.model.grid.MoveGridItemResult
 import com.github.AlexIllinois2.neohome.domain.model.userdata.BackgroundColor
 import com.github.AlexIllinois2.neohome.domain.model.userdata.EblanActionType
+import com.github.AlexIllinois2.neohome.domain.model.userdata.IconShape
 import com.github.AlexIllinois2.neohome.domain.model.userdata.TextColor
 import com.github.AlexIllinois2.neohome.feature.home.component.GridItemLayoutType
 import com.github.AlexIllinois2.neohome.feature.home.component.PreviewFolderGridLayout
+import com.github.AlexIllinois2.neohome.feature.home.component.gridItemLabelHeight
 import com.github.AlexIllinois2.neohome.feature.home.component.gridItemSharedElement
 import com.github.AlexIllinois2.neohome.feature.home.component.swipeGestures
-import com.github.AlexIllinois2.neohome.feature.home.component.whiteBox
 import com.github.AlexIllinois2.neohome.feature.home.model.Drag
 import com.github.AlexIllinois2.neohome.feature.home.model.SharedElementKey
 import com.github.AlexIllinois2.neohome.feature.home.screen.pager.handleConflictingGridItem
 import com.github.AlexIllinois2.neohome.feature.home.util.getBackgroundColor
 import com.github.AlexIllinois2.neohome.feature.home.util.getFolderBorderColor
+import com.github.AlexIllinois2.neohome.feature.home.util.getFolderPreviewShape
 import com.github.AlexIllinois2.neohome.feature.home.util.getGridItemBackgroundColor
 import com.github.AlexIllinois2.neohome.feature.home.util.getGridItemIconPath
 import com.github.AlexIllinois2.neohome.feature.home.util.getTextColorFromBackgroundColor
@@ -106,7 +109,6 @@ internal fun InteractiveFolderGridItem(
     isVisibleOverlay: Boolean,
     isDragging: Boolean,
     hasInteraction: Boolean,
-    isVisibleWhiteBox: Boolean,
     hasShortcutHostPermission: Boolean,
     animations: Boolean,
     moveGridItemResult: MoveGridItemResult?,
@@ -114,6 +116,7 @@ internal fun InteractiveFolderGridItem(
     lockMovement: Boolean,
     // Appearance
     textColor: Color,
+    iconShape: IconShape,
     folderCornerRadius: Int,
     folderBackgroundColor: BackgroundColor,
     customFolderBackgroundColor: Int,
@@ -209,10 +212,6 @@ internal fun InteractiveFolderGridItem(
             ),
             shape = RoundedCornerShape(gridItemSettings.cornerRadius.dp),
         )
-        .whiteBox(
-            textColor = textColor,
-            visible = isVisibleWhiteBox && !isVisibleFolder,
-        )
         .run {
             if (!isVisibleOverlay) {
                 pointerInput(Unit) {
@@ -302,21 +301,34 @@ internal fun InteractiveFolderGridItem(
                 modifier = commonModifier,
             )
         } else {
-            Surface(
-                modifier = commonModifier,
-                shape = RoundedCornerShape(folderCornerRadius.dp),
-                border = BorderStroke(
-                    width = folderBorderWidth.dp,
-                    color = getFolderBorderColor(
-                        folderBorderColor = folderBorderColor,
-                        customFolderBorderColor = customFolderBorderColor,
+            // 用背景+边框代替 Surface：Surface 带 border 会把内容裁切成形状，
+            // 圆形会切掉预览网格里的小图标，这里只画圆背景不裁切内容。
+            Box(
+                modifier = commonModifier
+                    .background(
+                        color = getBackgroundColor(
+                            backgroundColor = folderBackgroundColor,
+                            customBackgroundColor = customFolderBackgroundColor,
+                            defaultColor = MaterialTheme.colorScheme.surface,
+                        ),
+                        shape = getFolderPreviewShape(
+                            iconShape = iconShape,
+                            folderCornerRadius = folderCornerRadius,
+                        ),
+                    )
+                    .border(
+                        border = BorderStroke(
+                            width = folderBorderWidth.dp,
+                            color = getFolderBorderColor(
+                                folderBorderColor = folderBorderColor,
+                                customFolderBorderColor = customFolderBorderColor,
+                            ),
+                        ),
+                        shape = getFolderPreviewShape(
+                            iconShape = iconShape,
+                            folderCornerRadius = folderCornerRadius,
+                        ),
                     ),
-                ),
-                color = getBackgroundColor(
-                    backgroundColor = folderBackgroundColor,
-                    customBackgroundColor = customFolderBackgroundColor,
-                    defaultColor = MaterialTheme.colorScheme.surface,
-                ),
             ) {
                 PreviewFolderGridLayout(
                     // Data
@@ -363,6 +375,10 @@ internal fun InteractiveFolderGridItem(
         Text(
             modifier = Modifier
                 .padding(gridItemSettings.textPadding.dp)
+                .gridItemLabelHeight(
+                    maxLines = maxLines,
+                    textSize = gridItemSettings.textSize,
+                )
                 .alpha(textAlpha),
             text = data.label,
             color = textColor,
@@ -378,6 +394,10 @@ internal fun InteractiveFolderGridItem(
         Text(
             modifier = Modifier
                 .padding(gridItemSettings.textPadding.dp)
+                .gridItemLabelHeight(
+                    maxLines = maxLines,
+                    textSize = gridItemSettings.textSize,
+                )
                 .then(iconModifier)
                 .alpha(textAlpha),
             text = data.label,

@@ -61,6 +61,7 @@ import com.github.AlexIllinois2.neohome.domain.usecase.launcherapps.ChangeShortc
 import com.github.AlexIllinois2.neohome.domain.usecase.launcherapps.RemovePackageUseCase
 import com.github.AlexIllinois2.neohome.domain.usecase.launcherapps.SyncDataUseCase
 import com.github.AlexIllinois2.neohome.domain.usecase.page.CachePageItemsUseCase
+import com.github.AlexIllinois2.neohome.domain.usecase.page.CompactEmptyPagesUseCase
 import com.github.AlexIllinois2.neohome.domain.usecase.page.UpdatePageItemsUseCase
 import com.github.AlexIllinois2.neohome.domain.usecase.pin.GetPinGridItemUseCase
 import com.github.AlexIllinois2.neohome.feature.home.model.GridItemSource
@@ -118,7 +119,17 @@ internal class HomeViewModel @Inject constructor(
     private val getRecursiveFolderEblanApplicationInfosUseCase: GetRecursiveFolderEblanApplicationInfosUseCase,
     private val deleteFolderEblanApplicationInfoGridItemsUseCase: DeleteFolderEblanApplicationInfoGridItemsUseCase,
     private val cleanupFolderGridItemsUseCase: CleanupFolderGridItemsUseCase,
+    private val compactEmptyPagesUseCase: CompactEmptyPagesUseCase,
 ) : ViewModel() {
+    init {
+        viewModelScope.launch {
+            // 桌面不应残留空白页：启动时把历史遗留的空页折叠掉。
+            compactEmptyPagesUseCase(Associate.Grid)
+
+            compactEmptyPagesUseCase(Associate.Dock)
+        }
+    }
+
     val homeUiState = getHomeDataUseCase().map(HomeUiState::Success).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),

@@ -61,9 +61,9 @@ import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemData
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemSettings
 import com.github.AlexIllinois2.neohome.domain.model.userdata.EblanActionType
 import com.github.AlexIllinois2.neohome.feature.home.component.GridItemLayoutType
+import com.github.AlexIllinois2.neohome.feature.home.component.gridItemLabelHeight
 import com.github.AlexIllinois2.neohome.feature.home.component.gridItemSharedElement
 import com.github.AlexIllinois2.neohome.feature.home.component.swipeGestures
-import com.github.AlexIllinois2.neohome.feature.home.component.whiteBox
 import com.github.AlexIllinois2.neohome.feature.home.model.SharedElementKey
 import com.github.AlexIllinois2.neohome.feature.home.util.getGridItemBackgroundColor
 import com.github.AlexIllinois2.neohome.feature.home.util.getGridItemIconPath
@@ -80,10 +80,8 @@ internal fun InteractiveShortcutConfigGridItem(
     gridItemSettings: GridItemSettings,
     // State Flags
     isScrollInProgress: Boolean,
-    isVisibleFolders: Boolean,
     isVisibleOverlay: Boolean,
     hasInteraction: Boolean,
-    isVisibleWhiteBox: Boolean,
     animations: Boolean,
     // Appearance and Styling
     textColor: Color,
@@ -134,10 +132,6 @@ internal fun InteractiveShortcutConfigGridItem(
                 customBackgroundColor = gridItemSettings.customBackgroundColor,
             ),
             shape = RoundedCornerShape(gridItemSettings.cornerRadius.dp),
-        )
-        .whiteBox(
-            textColor = textColor,
-            visible = isVisibleWhiteBox && !isVisibleFolders,
         )
         .run {
             if (!isVisibleOverlay) {
@@ -227,6 +221,10 @@ internal fun InteractiveShortcutConfigGridItem(
         Text(
             modifier = Modifier
                 .padding(gridItemSettings.textPadding.dp)
+                .gridItemLabelHeight(
+                    maxLines = maxLines,
+                    textSize = gridItemSettings.textSize,
+                )
                 .alpha(alpha),
             text = label,
             color = textColor,
@@ -242,6 +240,10 @@ internal fun InteractiveShortcutConfigGridItem(
         Text(
             modifier = Modifier
                 .padding(gridItemSettings.textPadding.dp)
+                .gridItemLabelHeight(
+                    maxLines = maxLines,
+                    textSize = gridItemSettings.textSize,
+                )
                 .then(iconModifier)
                 .alpha(alpha),
             text = label,

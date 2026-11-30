@@ -27,7 +27,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -123,6 +125,7 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     @Composable
     private fun MainContent(
         systemBarsTheme: Theme?,
@@ -134,7 +137,10 @@ class SettingsActivity : AppCompatActivity() {
                     enableEdgeToEdge()
                 }
 
-                MaterialTheme(colorScheme = getDefaultColorScheme(isSystemInDarkTheme())) {
+                MaterialExpressiveTheme(
+                    colorScheme = getDefaultColorScheme(isSystemInDarkTheme()),
+                    motionScheme = MotionScheme.expressive(),
+                ) {
                     Surface(modifier = Modifier.fillMaxSize()) {
                         Box(modifier = Modifier.fillMaxSize())
                     }
@@ -153,7 +159,10 @@ class SettingsActivity : AppCompatActivity() {
                     )
                 }
 
-                MaterialTheme(colorScheme = colorScheme) {
+                MaterialExpressiveTheme(
+                    colorScheme = colorScheme,
+                    motionScheme = MotionScheme.expressive(),
+                ) {
                     Surface {
                         SettingsNavHost(
                             navController = navController,

@@ -66,6 +66,7 @@ import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemData
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemSettings
 import com.github.AlexIllinois2.neohome.domain.model.grid.MoveGridItemResult
 import com.github.AlexIllinois2.neohome.domain.model.userdata.BackgroundColor
+import com.github.AlexIllinois2.neohome.domain.model.userdata.IconShape
 import com.github.AlexIllinois2.neohome.domain.model.userdata.TextColor
 import com.github.AlexIllinois2.neohome.feature.home.R
 import com.github.AlexIllinois2.neohome.feature.home.component.FolderGridLayout
@@ -105,6 +106,7 @@ internal fun FolderScreen(
     // Appearance and Style
     animations: Boolean,
     systemTextColor: TextColor,
+    iconShape: IconShape,
     systemCustomTextColor: Int,
     folderBackgroundColor: BackgroundColor,
     folderCornerRadius: Int,
@@ -464,7 +466,8 @@ internal fun FolderScreen(
                     )
                 }
                 .clipToBounds(),
-            shape = RoundedCornerShape(folderCornerRadius.dp),
+            // 打开的文件夹用流行的大圆角风格，与文件夹图标预览的小圆角区分开。
+            shape = RoundedCornerShape(28.dp),
             color = getBackgroundColor(
                 backgroundColor = folderBackgroundColor,
                 customBackgroundColor = customFolderBackgroundColor,
@@ -532,6 +535,7 @@ internal fun FolderScreen(
                                 iconPackFilePaths = iconPackFilePaths,
                                 animations = animations,
                                 systemTextColor = systemTextColor,
+                                iconShape = iconShape,
                                 systemCustomTextColor = systemCustomTextColor,
                                 folderCornerRadius = folderCornerRadius,
                                 folderBackgroundColor = folderBackgroundColor,

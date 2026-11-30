@@ -60,6 +60,10 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -127,10 +131,12 @@ import com.github.AlexIllinois2.neohome.domain.model.userdata.EblanActionType
 import com.github.AlexIllinois2.neohome.domain.model.userdata.FolderSettings
 import com.github.AlexIllinois2.neohome.domain.model.userdata.GestureSettings
 import com.github.AlexIllinois2.neohome.domain.model.userdata.HomeSettings
+import com.github.AlexIllinois2.neohome.domain.model.userdata.IconShape
 import com.github.AlexIllinois2.neohome.domain.model.userdata.PageIndicatorType
 import com.github.AlexIllinois2.neohome.domain.model.userdata.ScreenOrientation
 import com.github.AlexIllinois2.neohome.domain.model.userdata.TextColor
 import com.github.AlexIllinois2.neohome.domain.model.widget.EblanAppWidgetProviderInfo
+import com.github.AlexIllinois2.neohome.feature.home.component.DragTargetBorder
 import com.github.AlexIllinois2.neohome.feature.home.component.GridLayout
 import com.github.AlexIllinois2.neohome.feature.home.component.HomeHandler
 import com.github.AlexIllinois2.neohome.feature.home.component.PageIndicator
@@ -151,6 +157,7 @@ import com.github.AlexIllinois2.neohome.feature.home.screen.widget.AppWidgetScre
 import com.github.AlexIllinois2.neohome.feature.home.screen.widget.WidgetScreen
 import com.github.AlexIllinois2.neohome.feature.home.util.calculatePage
 import com.github.AlexIllinois2.neohome.feature.home.util.getBackgroundColor
+import com.github.AlexIllinois2.neohome.feature.home.util.getGridItemTextColor
 import com.github.AlexIllinois2.neohome.feature.home.util.getTextColor
 import com.github.AlexIllinois2.neohome.platform.service.EblanNotificationListenerService
 import com.github.AlexIllinois2.neohome.platform.usermanager.AndroidUserManagerWrapper
@@ -181,6 +188,7 @@ private const val VELOCITY_WINDOW_MS = 250L
 // 中等速度滑动时，页面沿滑动方向移动超过这个页宽比例就视为“快速短滑”提交翻页。
 private const val PAGING_SOFT_FLING_OFFSET_THRESHOLD = 0.06f
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun PagerScreen(
     // Screen Dimensions
@@ -194,6 +202,7 @@ internal fun PagerScreen(
     lockMovement: Boolean,
     gridItemAnimation: Boolean,
     textColor: TextColor,
+    iconShape: IconShape,
     // System Features
     hasSystemFeatureAppWidgets: Boolean,
     hasShortcutHostPermission: Boolean,
@@ -601,6 +610,62 @@ internal fun PagerScreen(
     val isVisibleSparkleGrid = isVisibleSparkle && !isDragOnDock
 
     val isVisibleSparkleDockGrid = isVisibleSparkle && isDragOnDock
+
+    // 拖拽目标格边框：直接由手指位置每帧计算（与拖落数学一致），不经落库刷新，
+    // 快速拖动时边框实时跟随并沿路径闪现。
+    val dragTargetGridCell =
+        if (isVisibleSparkleGrid && gridItemSource != null && moveGridItemResult != null) {
+            val localDragX = pagerScreenState.dragIntOffset.x - leftPadding
+
+            val dragX = when (layoutDirection) {
+                LayoutDirection.Rtl -> safeDrawingWidth - localDragX
+                LayoutDirection.Ltr -> localDragX
+            }
+
+            calculateDragTargetCell(
+                columns = homeSettings.columns,
+                rows = homeSettings.rows,
+                dragX = dragX,
+                dragY = pagerScreenState.dragIntOffset.y - topPadding,
+                cellWidth = safeDrawingWidth / homeSettings.columns,
+                cellHeight = (
+                    safeDrawingHeight -
+                        dockHeightPx -
+                        pageIndicatorHeightPx
+                    ) / homeSettings.rows,
+                columnSpan = moveGridItemResult.movingGridItem.columnSpan,
+                rowSpan = moveGridItemResult.movingGridItem.rowSpan,
+            )
+        } else {
+            null
+        }
+
+    val dragTargetDockCell =
+        if (isVisibleSparkleDockGrid && gridItemSource != null && moveGridItemResult != null) {
+            val localDragX = pagerScreenState.dragIntOffset.x - leftPadding
+
+            val dragX = when (layoutDirection) {
+                LayoutDirection.Rtl -> safeDrawingWidth - localDragX
+                LayoutDirection.Ltr -> localDragX
+            }
+
+            calculateDragTargetCell(
+                columns = homeSettings.dockColumns,
+                rows = homeSettings.dockRows,
+                dragX = dragX,
+                dragY = (
+                    pagerScreenState.dragIntOffset.y -
+                        topPadding -
+                        (safeDrawingHeight - dockHeightPx)
+                    ),
+                cellWidth = safeDrawingWidth / homeSettings.dockColumns,
+                cellHeight = dockHeightPx / homeSettings.dockRows,
+                columnSpan = moveGridItemResult.movingGridItem.columnSpan,
+                rowSpan = moveGridItemResult.movingGridItem.rowSpan,
+            )
+        } else {
+            null
+        }
 
     LaunchedEffect(
         key1 = pinGridItem,
@@ -1189,6 +1254,7 @@ internal fun PagerScreen(
                                 topOffset = topPadding,
                                 // Styling and Appearance
                                 textColor = textColor,
+                                iconShape = iconShape,
                                 folderCornerRadius = folderSettings.folderCornerRadius,
                                 folderBackgroundColor = folderSettings.folderBackgroundColor,
                                 customFolderBackgroundColor = folderSettings.customFolderBackgroundColor,
@@ -1205,7 +1271,6 @@ internal fun PagerScreen(
                                 hasShortcutHostPermission = hasShortcutHostPermission,
                                 isScrollInProgress = gridHorizontalPagerState.isScrollInProgress,
                                 isVisibleOverlay = isVisibleOverlay,
-                                isVisibleFolderGridItems = isVisibleFolderGridItems,
                                 isVisibleFolder = isVisibleFolderGridItems && folderGridItemEntries.any { currentFolderEntry ->
                                     currentFolderEntry.id == currentGridItem.id
                                 },
@@ -1245,6 +1310,35 @@ internal fun PagerScreen(
                                 onDragGridItem = pagerScreenState::dragGridItem,
                             )
                         },
+                    )
+                }
+
+                dragTargetGridCell?.let { currentDragTargetCell ->
+                    DragTargetBorder(
+                        // Target Cell
+                        startColumn = currentDragTargetCell.startColumn,
+                        startRow = currentDragTargetCell.startRow,
+                        columnSpan = currentDragTargetCell.columnSpan,
+                        rowSpan = currentDragTargetCell.rowSpan,
+                        // Grid Structure
+                        columns = homeSettings.columns,
+                        rows = homeSettings.rows,
+                        // Style
+                        textColor = getGridItemTextColor(
+                            // Grid Item Text Colors
+                            gridItemTextColor = homeSettings.gridItemSettings.textColor,
+                            gridItemCustomTextColor = homeSettings.gridItemSettings.customTextColor,
+                            // System Text Colors
+                            systemTextColor = textColor,
+                            systemCustomTextColor = homeSettings.gridItemSettings.customTextColor,
+                        ),
+                        // Modifier
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(
+                                start = paddingValues.calculateStartPadding(layoutDirection),
+                                end = paddingValues.calculateEndPadding(layoutDirection),
+                            ),
                     )
                 }
             }
@@ -1369,6 +1463,7 @@ internal fun PagerScreen(
                                     topOffset = dockTopLeft,
                                     // Styling and Appearance
                                     textColor = textColor,
+                                    iconShape = iconShape,
                                     folderCornerRadius = folderSettings.folderCornerRadius,
                                     folderBackgroundColor = folderSettings.folderBackgroundColor,
                                     customFolderBackgroundColor = folderSettings.customFolderBackgroundColor,
@@ -1385,7 +1480,6 @@ internal fun PagerScreen(
                                     hasShortcutHostPermission = hasShortcutHostPermission,
                                     isScrollInProgress = dockGridHorizontalPagerState.isScrollInProgress,
                                     isVisibleOverlay = isVisibleOverlay,
-                                    isVisibleFolderGridItems = isVisibleFolderGridItems,
                                     isVisibleFolder = isVisibleFolderGridItems && folderGridItemEntries.any { currentFolderEntry ->
                                         currentFolderEntry.id == currentDockGridItem.id
                                     },
@@ -1425,6 +1519,35 @@ internal fun PagerScreen(
                                     onDragGridItem = pagerScreenState::dragGridItem,
                                 )
                             },
+                        )
+                    }
+
+                    dragTargetDockCell?.let { currentDragTargetCell ->
+                        DragTargetBorder(
+                            // Target Cell
+                            startColumn = currentDragTargetCell.startColumn,
+                            startRow = currentDragTargetCell.startRow,
+                            columnSpan = currentDragTargetCell.columnSpan,
+                            rowSpan = currentDragTargetCell.rowSpan,
+                            // Grid Structure
+                            columns = homeSettings.dockColumns,
+                            rows = homeSettings.dockRows,
+                            // Style
+                            textColor = getGridItemTextColor(
+                                // Grid Item Text Colors
+                                gridItemTextColor = homeSettings.dockGridItemSettings.textColor,
+                                gridItemCustomTextColor = homeSettings.dockGridItemSettings.customTextColor,
+                                // System Text Colors
+                                systemTextColor = textColor,
+                                systemCustomTextColor = homeSettings.dockGridItemSettings.customTextColor,
+                            ),
+                            // Modifier
+                            modifier = Modifier
+                                .matchParentSize()
+                                .padding(
+                                    start = paddingValues.calculateStartPadding(layoutDirection),
+                                    end = paddingValues.calculateEndPadding(layoutDirection),
+                                ),
                         )
                     }
                 }
@@ -1537,6 +1660,7 @@ internal fun PagerScreen(
                     // Appearance and Style
                     animations = gridItemAnimation,
                     systemTextColor = textColor,
+                    iconShape = iconShape,
                     systemCustomTextColor = homeSettings.gridItemSettings.customTextColor,
                     folderBackgroundColor = folderSettings.folderBackgroundColor,
                     folderCornerRadius = folderSettings.folderCornerRadius,
@@ -1692,22 +1816,29 @@ internal fun PagerScreen(
         }
 
         if (pagerScreenState.showSearch) {
-            SearchScreen(
-                // Content
-                eblanApplicationInfos = eblanApplicationInfos,
-                homeComponentNames = homeComponentNames,
-                // Actions
-                onDismiss = pagerScreenState::dismissSearch,
-                onOpenEblanApplicationInfo = { eblanApplicationInfo ->
-                    androidLauncherAppsWrapper.startMainActivity(
-                        serialNumber = eblanApplicationInfo.serialNumber,
-                        componentName = eblanApplicationInfo.componentName,
-                        sourceBounds = Rect(),
-                    )
-                },
-                onAddEblanApplicationInfoToHomeScreen = onAddEblanApplicationInfoToHomeScreen,
-                onUnhideEblanApplicationInfo = onUnhideEblanApplicationInfo,
-            )
+            // 搜索页独立使用 Material 3 Expressive，不影响桌面本体主题。
+            MaterialExpressiveTheme(
+                colorScheme = MaterialTheme.colorScheme,
+                shapes = MaterialTheme.shapes,
+                motionScheme = MotionScheme.expressive(),
+            ) {
+                SearchScreen(
+                    // Content
+                    eblanApplicationInfos = eblanApplicationInfos,
+                    homeComponentNames = homeComponentNames,
+                    // Actions
+                    onDismiss = pagerScreenState::dismissSearch,
+                    onOpenEblanApplicationInfo = { eblanApplicationInfo ->
+                        androidLauncherAppsWrapper.startMainActivity(
+                            serialNumber = eblanApplicationInfo.serialNumber,
+                            componentName = eblanApplicationInfo.componentName,
+                            sourceBounds = Rect(),
+                        )
+                    },
+                    onAddEblanApplicationInfoToHomeScreen = onAddEblanApplicationInfoToHomeScreen,
+                    onUnhideEblanApplicationInfo = onUnhideEblanApplicationInfo,
+                )
+            }
         }
 
         if (pagerScreenState.showShortcutConfigScreen) {

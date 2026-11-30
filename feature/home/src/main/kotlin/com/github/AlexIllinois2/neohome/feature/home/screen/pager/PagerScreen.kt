@@ -28,6 +28,7 @@ import android.content.pm.ShortcutInfo
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.util.Log
 import android.os.UserHandle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -160,12 +161,25 @@ import com.github.AlexIllinois2.neohome.ui.local.LocalLauncherApps
 import com.github.AlexIllinois2.neohome.ui.local.LocalPinItemRequest
 import com.github.AlexIllinois2.neohome.ui.local.LocalUserManager
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sign
 import kotlin.time.Duration.Companion.milliseconds
+
+// 拖动图标时第二根手指翻页的速度估算参数：保留最近 250ms 的位置采样，
+// 用于抬手时判断是否触发“快甩翻页”。窗口故意比常规的 100ms 宽——
+// 拖拽会话中事件流可能被节流，太窄的窗口会低估速度导致快甩翻不了页。
+private const val VELOCITY_SAMPLE_COUNT = 30
+
+private const val VELOCITY_WINDOW_MS = 250L
+
+// 中等速度滑动时，页面沿滑动方向移动超过这个页宽比例就视为“快速短滑”提交翻页。
+private const val PAGING_SOFT_FLING_OFFSET_THRESHOLD = 0.06f
 
 @Composable
 internal fun PagerScreen(
@@ -359,6 +373,15 @@ internal fun PagerScreen(
     val androidAppWidgetHostWrapper = LocalAppWidgetHost.current
 
     val scope = rememberCoroutineScope()
+
+    // 拖动图标时第二根手指翻页的速度阈值（px/s）：
+    // - 硬 fling（约 250dp/s）：高于阈值按甩动方向翻一页；
+    // - 软提交（约 100dp/s）：中等速度且页面已沿滑动方向移动少量距离，同样直接翻页，
+    //   实现“快速滑一点距离就能切换桌面”的手感；
+    // - 低于软阈值按距离吸附到最近页面。
+    val pagingFlingVelocityPx = with(density) { 250.dp.toPx() }
+
+    val pagingSoftFlingVelocityPx = with(density) { 100.dp.toPx() }
 
     val pagerScreenState = rememberPagerScreenState(
         // Settings
@@ -905,6 +928,18 @@ internal fun PagerScreen(
                 // previousPressed 也是 false，会被误判为新按下；首个事件直接跳过。
                 var isFirstEvent = true
 
+                // 待应用的滚动增量与当前滚动任务。
+                // 旧实现每来一个事件就 launch 一个 scroll(UserInput) 协程，而同优先级的
+                // 新协程会取消上一个尚未执行的协程，手指滑得越快丢的增量越多，
+                // 表现为“必须慢慢滑才能翻页”。现在只保留一个滚动协程，事件只累加增量，
+                // 增量在真正执行 scrollBy 时才清零，任何速度下都不会丢。
+                var pendingDelta = 0f
+                var scrollJob: Job? = null
+
+                // 用于抬起时估算滑动速度（保留最近 100ms 的位置采样），
+                // 实现与正常翻页一致的“快甩翻页”手感。
+                val velocitySamples = ArrayDeque<Pair<Long, Float>>()
+
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent()
@@ -916,6 +951,7 @@ internal fun PagerScreen(
 
                             if (downChange != null) {
                                 pagingPointerId = downChange.id
+                                velocitySamples.clear()
                             }
                         }
 
@@ -930,13 +966,78 @@ internal fun PagerScreen(
                         if (!pagingChange.pressed) {
                             pagingPointerId = null
 
-                            // 手指抬起后，像正常滑动一样按距离吸附到最近的页面（成功切换或弹回）。
-                            val targetPage = (gridHorizontalPagerState.currentPage +
-                                gridHorizontalPagerState.currentPageOffsetFraction)
-                                .roundToInt()
-                                .coerceIn(0, gridHorizontalPagerState.pageCount - 1)
+                            // 抬起事件里的最终位置也补进采样（可能与最后一次移动事件位置不同），
+                            // 但位置没变就不加，避免抬手前的静止把估算速度稀释成 0。
+                            val lastSample = velocitySamples.lastOrNull()
+                            if (lastSample == null || lastSample.second != pagingChange.position.x) {
+                                velocitySamples.addLast(pagingChange.uptimeMillis to pagingChange.position.x)
+                            }
+
+                            val liftUptimeMillis = pagingChange.uptimeMillis
 
                             scope.launch {
+                                // 先等最后一个滚动任务把累计增量应用完，再按距离或速度吸附，
+                                // 与正常滑动抬起时的行为一致（成功切换或弹回）。
+                                scrollJob?.join()
+
+                                // 快速滑动时，最后几个增量可能是在滚动任务读取增量之后才累加的，
+                                // 抬起前把它们一并应用，避免吸附位置偏短。
+                                if (pendingDelta != 0f) {
+                                    val currentDelta = pendingDelta
+                                    pendingDelta = 0f
+
+                                    gridHorizontalPagerState.scroll(MutatePriority.UserInput) {
+                                        scrollBy(-currentDelta)
+                                    }
+                                }
+
+                                // 只保留采样窗口内的样本。
+                                while (velocitySamples.size > 1 &&
+                                    liftUptimeMillis - velocitySamples.first().first > VELOCITY_WINDOW_MS
+                                ) {
+                                    velocitySamples.removeFirst()
+                                }
+
+                                val velocity = if (velocitySamples.size > 1) {
+                                    val (startTime, startX) = velocitySamples.first()
+                                    val (endTime, endX) = velocitySamples.last()
+                                    val durationSeconds = (endTime - startTime) / 1000f
+
+                                    if (durationSeconds > 0f) {
+                                        (endX - startX) / durationSeconds
+                                    } else {
+                                        0f
+                                    }
+                                } else {
+                                    0f
+                                }
+
+                                val currentPage = gridHorizontalPagerState.currentPage
+                                val offsetFraction = gridHorizontalPagerState.currentPageOffsetFraction
+
+                                // 吸附目标：
+                                // 1. 硬 fling：速度超过阈值 → 直接按甩动方向翻一页；
+                                // 2. 软提交：中等速度且页面已沿甩动方向移动了一点 → 同样翻页，
+                                //    实现“快速滑一点距离就切换”的启动器手感；
+                                // 3. 慢速拖动：按距离吸附到最近的页面。
+                                val targetPage = when {
+                                    abs(velocity) > pagingFlingVelocityPx ->
+                                        currentPage - velocity.sign.roundToInt()
+
+                                    abs(velocity) > pagingSoftFlingVelocityPx &&
+                                        offsetFraction * -sign(velocity) >
+                                        PAGING_SOFT_FLING_OFFSET_THRESHOLD ->
+                                        currentPage - velocity.sign.roundToInt()
+
+                                    else -> (currentPage + offsetFraction).roundToInt()
+                                }.coerceIn(0, gridHorizontalPagerState.pageCount - 1)
+
+                                Log.d(
+                                    "NeoHomePager",
+                                    "lift: velocity=${velocity}px/s samples=${velocitySamples.size} " +
+                                        "fraction=$offsetFraction target=$targetPage",
+                                )
+
                                 gridHorizontalPagerState.animateScrollToPage(targetPage)
                             }
 
@@ -946,10 +1047,30 @@ internal fun PagerScreen(
                         val delta = (pagingChange.position - pagingChange.previousPosition).x
 
                         if (delta != 0f) {
-                            scope.launch {
-                                // 高优先级，确保能打断仍在运行的吸附动画，避免滚动被互斥锁拒绝。
-                                gridHorizontalPagerState.scroll(MutatePriority.UserInput) {
-                                    scrollBy(-delta)
+                            // 用事件自带的 uptimeMillis 而非处理时刻，避免事件积压时速度被低估。
+                            val now = pagingChange.uptimeMillis
+                            velocitySamples.addLast(now to pagingChange.position.x)
+
+                            while (velocitySamples.size > VELOCITY_SAMPLE_COUNT ||
+                                (
+                                    velocitySamples.size > 1 &&
+                                        now - velocitySamples.first().first > VELOCITY_WINDOW_MS
+                                    )
+                            ) {
+                                velocitySamples.removeFirst()
+                            }
+
+                            pendingDelta += delta
+
+                            if (scrollJob?.isActive != true) {
+                                scrollJob = scope.launch {
+                                    // 高优先级，确保能打断仍在运行的吸附动画，避免滚动被互斥锁拒绝。
+                                    gridHorizontalPagerState.scroll(MutatePriority.UserInput) {
+                                        val currentDelta = pendingDelta
+                                        pendingDelta = 0f
+
+                                        scrollBy(-currentDelta)
+                                    }
                                 }
                             }
                         }

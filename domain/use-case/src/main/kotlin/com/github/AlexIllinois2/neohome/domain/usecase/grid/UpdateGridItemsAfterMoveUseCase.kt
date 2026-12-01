@@ -77,17 +77,23 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
 
             val movingGridItem = moveGridItemResult.movingGridItem
 
-            val selectedGridItems = if (selectedGridItemIds.isEmpty()) {
+            // 被拖动的图标本身可能就在多选集合里：它已随松手落在落点，
+            // 不再参与批量排位，否则会被当作待排位图标搬到落点的下一格。
+            val batchGridItemIds = selectedGridItemIds.filterNot { currentGridItemId ->
+                currentGridItemId == movingGridItem.id
+            }
+
+            val selectedGridItems = if (batchGridItemIds.isEmpty()) {
                 emptyList()
             } else {
                 val selectedById = gridRepository.getGridItems().toGridItems()
                     .filter { currentGridItem ->
-                        currentGridItem.id in selectedGridItemIds
+                        currentGridItem.id in batchGridItemIds
                     }
                     .associateBy { currentGridItem -> currentGridItem.id }
 
                 // 保持点选顺序：拖动放置时按点选的先后依次排位。
-                selectedGridItemIds.mapNotNull { currentGridItemId ->
+                batchGridItemIds.mapNotNull { currentGridItemId ->
                     selectedById[currentGridItemId]
                 }
             }
@@ -371,10 +377,17 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
         val rows = homeSettings.rows
 
         // 只看桌面网格的顶层图标；dock 的分页与桌面独立，不参与占位判断。
+        // 待排位的图标自己还停在旧位置上，它们即将被搬走，旧位置不算占用。
+        val relocatingGridItemIds = selectedGridItems.map { currentGridItem ->
+            currentGridItem.id
+        }.toSet()
+
         val occupiedGridItems = gridRepository.getGridItems()
             .toGridItems()
             .filter { currentGridItem ->
-                currentGridItem.isTopLevel() && currentGridItem.associate == Associate.Grid
+                currentGridItem.isTopLevel() &&
+                    currentGridItem.associate == Associate.Grid &&
+                    currentGridItem.id !in relocatingGridItemIds
             }
             .toMutableList()
 

@@ -56,12 +56,16 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
      * @param dragStartGridItems The grid items captured before the drag session moved anything,
      * or `null` when unavailable. When the drop merges into an existing folder, every other item
      * is restored to these positions so that dodges performed en route do not persist.
+     * @param dragGridItems The in-memory layout resolved during the drag (all items on the pages
+     * touched by the drag, with dodges applied). Committed as-is on a plain drop, so dodge
+     * positions become persistent exactly once, at drop time.
      * @param selectedGridItemIds IDs of the items multi-selected during the drag; they follow the
      * dragged item into the folder or new folder, or fill free cells near the drop position.
      */
     suspend operator fun invoke(
         moveGridItemResult: MoveGridItemResult,
         dragStartGridItems: GridItems? = null,
+        dragGridItems: List<GridItem> = emptyList(),
         selectedGridItemIds: List<String> = emptyList(),
     ) {
         withContext(defaultDispatcher) {
@@ -119,6 +123,17 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
                         is GridItemData.ShortcutInfo,
                         is GridItemData.Widget,
                         -> {
+                            // 新建文件夹会占用冲突图标的位置：先提交拖动中退避的其余图标
+                            // （排除冲突项和被拖动项），再建文件夹。
+                            if (dragGridItems.isNotEmpty()) {
+                                gridRepository.upsertGridItems(
+                                    dragGridItems.filterNot { currentGridItem ->
+                                        currentGridItem.id == conflictingGridItem.id ||
+                                            currentGridItem.id == movingGridItem.id
+                                    },
+                                )
+                            }
+
                             createNewFolder(
                                 conflictingGridItem = conflictingGridItem,
                                 movingGridItem = movingGridItem,
@@ -127,7 +142,12 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
                         }
                     }
                 } else {
-                    gridRepository.updateGridItem(movingGridItem)
+                    // 普通落点：整页提交内存里已解析的布局（含退避位移），此时退避才真正生效。
+                    if (dragGridItems.isNotEmpty()) {
+                        gridRepository.upsertGridItems(dragGridItems)
+                    } else {
+                        gridRepository.updateGridItem(movingGridItem)
+                    }
 
                     placeSelectedGridItemsOnFreeCells(
                         movingGridItem = movingGridItem,

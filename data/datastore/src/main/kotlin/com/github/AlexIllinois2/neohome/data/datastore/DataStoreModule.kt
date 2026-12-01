@@ -45,6 +45,7 @@ internal object DataStoreModule {
         userDataSerializer: UserDataSerializer,
     ): DataStore<UserDataProto> = DataStoreFactory.create(
         serializer = userDataSerializer,
+        migrations = listOf(IconShapeDefaultMigration()),
         scope = CoroutineScope(ioDispatcher),
     ) {
         context.dataStoreFile("user_data.pb")

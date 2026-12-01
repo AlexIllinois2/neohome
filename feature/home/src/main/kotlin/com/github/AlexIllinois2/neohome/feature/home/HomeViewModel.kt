@@ -55,6 +55,7 @@ import com.github.AlexIllinois2.neohome.domain.usecase.grid.MoveGridItemUseCase
 import com.github.AlexIllinois2.neohome.domain.usecase.grid.ResizeGridItemUseCase
 import com.github.AlexIllinois2.neohome.domain.usecase.grid.RestoreGridItemsSnapshotUseCase
 import com.github.AlexIllinois2.neohome.domain.usecase.grid.UpdateGridItemsAfterMoveUseCase
+import com.github.AlexIllinois2.neohome.domain.usecase.util.toGridItems
 import com.github.AlexIllinois2.neohome.domain.usecase.home.GetHomeDataUseCase
 import com.github.AlexIllinois2.neohome.domain.usecase.launcherapps.AddEblanApplicationInfoToHomeScreenUseCase
 import com.github.AlexIllinois2.neohome.domain.usecase.launcherapps.AddPackageUseCase
@@ -144,6 +145,13 @@ internal class HomeViewModel @Inject constructor(
 
     private val _moveGridItemResult = MutableStateFlow<MoveGridItemResult?>(null)
     val movedGridItemResult = _moveGridItemResult.asStateFlow()
+
+    /**
+     * 拖动期间已解析的页面布局（按页累积，含被退避的图标）。
+     * 只存在于内存中，松手/取消时才提交或丢弃——拖动途中其他图标的退避位移不落库。
+     */
+    private val _dragGridItems = MutableStateFlow<List<GridItem>>(emptyList())
+    val dragGridItems = _dragGridItems.asStateFlow()
 
     /** 拖动期间第二根手指点选的图标 ID（小米桌面式多选）。 */
     private val _selectedGridItemIds = MutableStateFlow<List<String>>(emptyList())
@@ -336,7 +344,8 @@ internal class HomeViewModel @Inject constructor(
 
         moveGridItemJob?.cancel()
 
-        // 不加延迟：拖动时每帧直接计算并落库，让目标网格边框跟随手指即时出现。
+        // 每帧只做内存里的解析计算，不落库：退避位移在松手前对数据库不可见，
+        // 也没有每帧一次的数据库事务，拖动轻快不卡顿。
         moveGridItemJob = viewModelScope.launch {
             if (dragStartGridItems == null) {
                 dragStartGridItems = gridRepository.getGridItems()
@@ -375,7 +384,8 @@ internal class HomeViewModel @Inject constructor(
 
         this.pendingMoveGridItemArgs = null
 
-        val moveGridItemResult = moveGridItemUseCase(
+        val resolvedMoveGridItems = moveGridItemUseCase.resolve(
+            gridItems = getDragSourceGridItems(),
             movingGridItem = pendingMoveGridItemArgs.movingGridItem,
             x = pendingMoveGridItemArgs.x,
             y = pendingMoveGridItemArgs.y,
@@ -385,9 +395,57 @@ internal class HomeViewModel @Inject constructor(
             gridHeight = pendingMoveGridItemArgs.gridHeight,
         )
 
-        _moveGridItemResult.update {
-            moveGridItemResult
+        // 解析失败时保留上一次成功的页面布局，图标停留在最近的有效格位。
+        resolvedMoveGridItems.resolvedGridItems?.let { resolvedGridItems ->
+            val associate = pendingMoveGridItemArgs.movingGridItem.associate
+            val page = pendingMoveGridItemArgs.movingGridItem.page
+
+            _dragGridItems.update { currentDragGridItems ->
+                currentDragGridItems.filterNot { currentGridItem ->
+                    currentGridItem.associate == associate && currentGridItem.page == page
+                } + resolvedGridItems
+            }
         }
+
+        _moveGridItemResult.update {
+            resolvedMoveGridItems.moveGridItemResult
+        }
+    }
+
+    /**
+     * 拖动帧的解析输入：拖动起点快照 + 本场拖动已解析页面（内存布局）的覆盖。
+     * 已解析页以内存布局为准，未触及的页保持快照原样。
+     */
+    private suspend fun getDragSourceGridItems(): List<GridItem> {
+        val snapshot = dragStartGridItems
+            ?: gridRepository.getGridItems().also { currentGridItems ->
+                dragStartGridItems = currentGridItems
+            }
+
+        val snapshotGridItems = snapshot.toGridItems()
+
+        val currentDragGridItems = _dragGridItems.value
+
+        if (currentDragGridItems.isEmpty()) return snapshotGridItems
+
+        val dragPageKeys = currentDragGridItems
+            .map { currentGridItem -> currentGridItem.associate to currentGridItem.page }
+            .toSet()
+
+        return snapshotGridItems.filterNot { currentGridItem ->
+            (currentGridItem.associate to currentGridItem.page) in dragPageKeys
+        } + currentDragGridItems
+    }
+
+    /** 结束/取消拖动：丢弃内存布局与快照，数据库本就没有写入过拖动中的位移。 */
+    private fun resetDragMemory() {
+        dragStartGridItems = null
+
+        _dragGridItems.update {
+            emptyList()
+        }
+
+        clearSelectedGridItemIds()
     }
 
     fun cancelPendingMoveGridItem() {
@@ -498,6 +556,12 @@ internal class HomeViewModel @Inject constructor(
 
         dragStartGridItems = null
 
+        val dragGridItems = _dragGridItems.value
+
+        _dragGridItems.update {
+            emptyList()
+        }
+
         val selectedGridItemIds = _selectedGridItemIds.value
 
         clearSelectedGridItemIds()
@@ -508,6 +572,7 @@ internal class HomeViewModel @Inject constructor(
             updateGridItemsAfterMoveUseCase(
                 moveGridItemResult = moveGridItemResult,
                 dragStartGridItems = dragStartGridItemsSnapshot,
+                dragGridItems = dragGridItems,
                 selectedGridItemIds = selectedGridItemIds,
             )
 
@@ -526,9 +591,7 @@ internal class HomeViewModel @Inject constructor(
                 restoreGridItemsSnapshotUseCase(currentGridItems)
             }
 
-            dragStartGridItems = null
-
-            clearSelectedGridItemIds()
+            resetDragMemory()
 
             resetGridState()
         }
@@ -548,9 +611,7 @@ internal class HomeViewModel @Inject constructor(
 
             deleteGridItemUseCase(gridItem)
 
-            dragStartGridItems = null
-
-            clearSelectedGridItemIds()
+            resetDragMemory()
 
             _moveGridItemResult.update {
                 null
@@ -778,9 +839,7 @@ internal class HomeViewModel @Inject constructor(
 
             cleanupFolderGridItemsUseCase()
 
-            dragStartGridItems = null
-
-            clearSelectedGridItemIds()
+            resetDragMemory()
 
             _isVisibleOverlay.update {
                 false
@@ -856,10 +915,8 @@ internal class HomeViewModel @Inject constructor(
 
             gridRepository.updateGridItem(movingGridItem)
 
-            // 文件夹在拖动中打开后，本次拖动只会走文件夹内部流程，快照不再需要。
-            dragStartGridItems = null
-
-            clearSelectedGridItemIds()
+            // 文件夹在拖动中打开后，本次拖动只会走文件夹内部流程，内存布局与快照不再需要。
+            resetDragMemory()
 
             _folderGridItemEntries.update { currentFolderEntries ->
                 currentFolderEntries + folderEntry
@@ -1038,9 +1095,7 @@ internal class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             moveGridItemJob?.cancelAndJoin()
 
-            dragStartGridItems = null
-
-            clearSelectedGridItemIds()
+            resetDragMemory()
 
             _isVisibleOverlay.update {
                 false
@@ -1131,6 +1186,12 @@ internal class HomeViewModel @Inject constructor(
 
         dragStartGridItems = null
 
+        val dragGridItems = _dragGridItems.value
+
+        _dragGridItems.update {
+            emptyList()
+        }
+
         val selectedGridItemIds = _selectedGridItemIds.value
 
         clearSelectedGridItemIds()
@@ -1144,6 +1205,7 @@ internal class HomeViewModel @Inject constructor(
                 updateGridItemsAfterMoveUseCase(
                     moveGridItemResult = moveGridItemResult,
                     dragStartGridItems = dragStartGridItemsSnapshot,
+                    dragGridItems = dragGridItems,
                     selectedGridItemIds = selectedGridItemIds,
                 )
             }
@@ -1155,9 +1217,7 @@ internal class HomeViewModel @Inject constructor(
     }
 
     private fun resetGridState() {
-        dragStartGridItems = null
-
-        clearSelectedGridItemIds()
+        resetDragMemory()
 
         _isVisibleOverlay.update {
             false

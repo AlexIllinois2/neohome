@@ -109,6 +109,7 @@ internal fun HomeRoute(
     val gridItemSource by viewModel.gridItemSource.collectAsStateWithLifecycle()
     val isVisibleOverlay by viewModel.isVisibleOverlay.collectAsStateWithLifecycle()
     val selectedGridItemIds by viewModel.selectedGridItemIds.collectAsStateWithLifecycle()
+    val dragGridItems by viewModel.dragGridItems.collectAsStateWithLifecycle()
     val folderEblanApplicationInfoPopups by viewModel.folderEblanApplicationInfoPopups.collectAsStateWithLifecycle()
     val folderEblanApplicationInfoEntries by viewModel.folderEblanApplicationInfoEntries.collectAsStateWithLifecycle()
     val moveFolderEblanApplicationInfoGridItemResult by viewModel.moveFolderEblanApplicationInfoGridItemResult.collectAsStateWithLifecycle()
@@ -119,6 +120,7 @@ internal fun HomeRoute(
         screen = screen,
         isVisibleOverlay = isVisibleOverlay,
         selectedGridItemIds = selectedGridItemIds,
+        dragGridItems = dragGridItems,
         configureResultCode = configureResultCode,
         modifier = modifier,
         // Pages and Grid Data
@@ -215,6 +217,7 @@ internal fun HomeScreen(
     screen: Screen,
     isVisibleOverlay: Boolean,
     selectedGridItemIds: List<String>,
+    dragGridItems: List<GridItem>,
     configureResultCode: Int?,
     modifier: Modifier = Modifier,
     // Pages and Grid Data
@@ -404,6 +407,7 @@ internal fun HomeScreen(
                 paddingValues = paddingValues,
                 isVisibleOverlay = isVisibleOverlay,
                 selectedGridItemIds = selectedGridItemIds,
+                dragGridItems = dragGridItems,
                 configureResultCode = configureResultCode,
                 pageItems = pageItems,
                 // Data Providers
@@ -508,6 +512,7 @@ private fun Success(
     paddingValues: PaddingValues,
     isVisibleOverlay: Boolean,
     selectedGridItemIds: List<String>,
+    dragGridItems: List<GridItem>,
     configureResultCode: Int?,
     pageItems: List<PageItem>?,
     // Data Providers
@@ -712,8 +717,16 @@ private fun Success(
                     // Data
                     eblanApplicationInfos = homeData.eblanApplicationInfos,
                     gridItems = homeData.gridItems,
-                    gridItemsByPage = homeData.gridItemsByPage,
-                    dockGridItemsByPage = homeData.dockGridItemsByPage,
+                    gridItemsByPage = getDisplayGridItemsByPage(
+                        gridItemsByPage = homeData.gridItemsByPage,
+                        dragGridItems = dragGridItems,
+                        associate = Associate.Grid,
+                    ),
+                    dockGridItemsByPage = getDisplayGridItemsByPage(
+                        gridItemsByPage = homeData.dockGridItemsByPage,
+                        dragGridItems = dragGridItems,
+                        associate = Associate.Dock,
+                    ),
                     folderGridItemEntries = folderGridItemEntries,
                     folderEblanApplicationInfoEntries = folderEblanApplicationInfoEntries,
                     eblanApplicationInfoTags = eblanApplicationInfoTags,
@@ -959,5 +972,25 @@ private fun produceHomeTextColorState(
                 }
             }
         }
+    }
+}
+
+/**
+ * 拖动期间渲染用的分页布局：拖动触及的页面用内存中已解析的布局（含退避位移）覆盖
+ * 数据库流出的布局，松手提交前退避位移只对 UI 生效。
+ */
+internal fun getDisplayGridItemsByPage(
+    gridItemsByPage: Map<Int, List<GridItem>>,
+    dragGridItems: List<GridItem>,
+    associate: Associate,
+): Map<Int, List<GridItem>> {
+    val dragGridItemsByPage = dragGridItems
+        .filter { currentGridItem -> currentGridItem.associate == associate }
+        .groupBy { currentGridItem -> currentGridItem.page }
+
+    if (dragGridItemsByPage.isEmpty()) return gridItemsByPage
+
+    return gridItemsByPage.toMutableMap().apply {
+        putAll(dragGridItemsByPage)
     }
 }

@@ -28,6 +28,7 @@ import com.github.AlexIllinois2.neohome.domain.model.grid.GridItem
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemData
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemSection
 import com.github.AlexIllinois2.neohome.domain.model.grid.MoveGridItemResult
+import com.github.AlexIllinois2.neohome.domain.model.grid.ResolvedMoveGridItems
 import com.github.AlexIllinois2.neohome.domain.model.grid.ResolveDirection
 import com.github.AlexIllinois2.neohome.domain.repository.GridRepository
 import com.github.AlexIllinois2.neohome.domain.usecase.util.isTopLevel
@@ -62,74 +63,139 @@ class MoveGridItemUseCase @Inject constructor(
         gridWidth: Int,
         gridHeight: Int,
     ): MoveGridItemResult {
-        return withContext(defaultDispatcher) {
-            gridRepository.withTransaction {
-                val gridItemsByPage = gridRepository.getGridItems().toGridItems().filter { currentGridItem ->
-                    currentGridItem.isTopLevel() &&
-                        currentGridItem.page == movingGridItem.page &&
-                        currentGridItem.associate == movingGridItem.associate
-                }.toMutableList()
-
-                val index =
-                    gridItemsByPage.indexOfFirst { currentGridItem ->
-                        currentGridItem.id == movingGridItem.id
-                    }
-
-                if (index != -1) {
-                    gridItemsByPage[index] = movingGridItem
-                } else {
-                    gridItemsByPage.add(movingGridItem)
-                }
-
-                val conflictingGridItemByCoordinates = getGridItemByCoordinates(
-                    id = movingGridItem.id,
-                    gridItems = gridItemsByPage,
-                    columns = columns,
-                    rows = rows,
-                    x = x,
-                    y = y,
-                    gridWidth = gridWidth,
-                    gridHeight = gridHeight,
-                )
-
-                if (conflictingGridItemByCoordinates != null) {
-                    return@withTransaction handleConflictsOfGridItemCoordinates(
-                        gridItems = gridItemsByPage,
-                        movingGridItem = movingGridItem,
-                        conflictingGridItem = conflictingGridItemByCoordinates,
-                        x = x,
-                        columns = columns,
-                        rows = rows,
-                        gridWidth = gridWidth,
-                    )
-                }
-
-                val conflictingGridItemBySpan = gridItemsByPage.find { currentGridItem ->
-                    currentGridItem.id != movingGridItem.id && rectanglesOverlap(
-                        moving = movingGridItem,
-                        other = currentGridItem,
-                    )
-                }
-
-                if (conflictingGridItemBySpan != null) {
-                    return@withTransaction handleConflictsOfGridItemSpan(
-                        movingGridItem = movingGridItem,
-                        conflictingGridItem = conflictingGridItemBySpan,
-                        gridItems = gridItemsByPage,
-                        columns = columns,
-                        rows = rows,
-                    )
-                }
-
-                gridRepository.upsertGridItems(gridItemsByPage)
-
-                MoveGridItemResult(
-                    isSuccess = true,
-                    movingGridItem = movingGridItem,
-                    conflictingGridItem = null,
-                )
-            }
+        val resolvedMoveGridItems = withContext(defaultDispatcher) {
+            resolveInternal(
+                gridItems = gridRepository.getGridItems().toGridItems(),
+                movingGridItem = movingGridItem,
+                x = x,
+                y = y,
+                columns = columns,
+                rows = rows,
+                gridWidth = gridWidth,
+                gridHeight = gridHeight,
+                persist = true,
+            )
         }
+
+        return resolvedMoveGridItems.moveGridItemResult
+    }
+
+    /**
+     * 拖动过程中的纯解析：不读写数据库，只基于传入的内存布局计算移动与退避结果，
+     * 由调用方决定何时提交，保证拖动途中其他图标的位移不会立即生效。
+     */
+    suspend fun resolve(
+        gridItems: List<GridItem>,
+        movingGridItem: GridItem,
+        x: Int,
+        y: Int,
+        columns: Int,
+        rows: Int,
+        gridWidth: Int,
+        gridHeight: Int,
+    ): ResolvedMoveGridItems = withContext(defaultDispatcher) {
+        resolveInternal(
+            gridItems = gridItems,
+            movingGridItem = movingGridItem,
+            x = x,
+            y = y,
+            columns = columns,
+            rows = rows,
+            gridWidth = gridWidth,
+            gridHeight = gridHeight,
+            persist = false,
+        )
+    }
+
+    /**
+     * Shared move resolution for the database-backed [invoke] and the in-memory [resolve].
+     *
+     * @param gridItems The full top-level item layout to move within.
+     * @param persist When true, the resolved layout is written to the grid repository.
+     * @return The resolved page layout (`null` when conflicts cannot be resolved) and result.
+     */
+    private suspend fun resolveInternal(
+        gridItems: List<GridItem>,
+        movingGridItem: GridItem,
+        x: Int,
+        y: Int,
+        columns: Int,
+        rows: Int,
+        gridWidth: Int,
+        gridHeight: Int,
+        persist: Boolean,
+    ): ResolvedMoveGridItems {
+        val gridItemsByPage = gridItems.filter { currentGridItem ->
+            currentGridItem.isTopLevel() &&
+                currentGridItem.page == movingGridItem.page &&
+                currentGridItem.associate == movingGridItem.associate
+        }.toMutableList()
+
+        val index =
+            gridItemsByPage.indexOfFirst { currentGridItem ->
+                currentGridItem.id == movingGridItem.id
+            }
+
+        if (index != -1) {
+            gridItemsByPage[index] = movingGridItem
+        } else {
+            gridItemsByPage.add(movingGridItem)
+        }
+
+        val conflictingGridItemByCoordinates = getGridItemByCoordinates(
+            id = movingGridItem.id,
+            gridItems = gridItemsByPage,
+            columns = columns,
+            rows = rows,
+            x = x,
+            y = y,
+            gridWidth = gridWidth,
+            gridHeight = gridHeight,
+        )
+
+        if (conflictingGridItemByCoordinates != null) {
+            return handleConflictsOfGridItemCoordinates(
+                gridItems = gridItemsByPage,
+                movingGridItem = movingGridItem,
+                conflictingGridItem = conflictingGridItemByCoordinates,
+                x = x,
+                columns = columns,
+                rows = rows,
+                gridWidth = gridWidth,
+                persist = persist,
+            )
+        }
+
+        val conflictingGridItemBySpan = gridItemsByPage.find { currentGridItem ->
+            currentGridItem.id != movingGridItem.id && rectanglesOverlap(
+                moving = movingGridItem,
+                other = currentGridItem,
+            )
+        }
+
+        if (conflictingGridItemBySpan != null) {
+            return handleConflictsOfGridItemSpan(
+                movingGridItem = movingGridItem,
+                conflictingGridItem = conflictingGridItemBySpan,
+                gridItems = gridItemsByPage,
+                columns = columns,
+                rows = rows,
+                persist = persist,
+            )
+        }
+
+        if (persist) {
+            gridRepository.upsertGridItems(gridItemsByPage)
+        }
+
+        return ResolvedMoveGridItems(
+            resolvedGridItems = gridItemsByPage.toList(),
+            moveGridItemResult = MoveGridItemResult(
+                isSuccess = true,
+                movingGridItem = movingGridItem,
+                conflictingGridItem = null,
+            ),
+        )
     }
 
     /** Resolves a pointer hit according to the horizontal section of the conflicting item. */
@@ -141,7 +207,8 @@ class MoveGridItemUseCase @Inject constructor(
         columns: Int,
         rows: Int,
         gridWidth: Int,
-    ): MoveGridItemResult {
+        persist: Boolean,
+    ): ResolvedMoveGridItems {
         val gridItemSection = getGridItemSection(
             gridItem = conflictingGridItem,
             x = x,
@@ -149,7 +216,7 @@ class MoveGridItemUseCase @Inject constructor(
             gridWidth = gridWidth,
         )
 
-        suspend fun getMoveGridItemResult(resolveDirection: ResolveDirection): MoveGridItemResult {
+        suspend fun getResolvedMoveGridItems(resolveDirection: ResolveDirection): ResolvedMoveGridItems {
             val resolvedGridItems = resolveConflicts(
                 gridItems = gridItems,
                 resolveDirection = resolveDirection,
@@ -158,14 +225,17 @@ class MoveGridItemUseCase @Inject constructor(
                 rows = rows,
             )
 
-            if (resolvedGridItems != null) {
+            if (resolvedGridItems != null && persist) {
                 gridRepository.upsertGridItems(resolvedGridItems)
             }
 
-            return MoveGridItemResult(
-                isSuccess = resolvedGridItems != null,
-                movingGridItem = movingGridItem,
-                conflictingGridItem = null,
+            return ResolvedMoveGridItems(
+                resolvedGridItems = resolvedGridItems,
+                moveGridItemResult = MoveGridItemResult(
+                    isSuccess = resolvedGridItems != null,
+                    movingGridItem = movingGridItem,
+                    conflictingGridItem = null,
+                ),
             )
         }
 
@@ -173,37 +243,50 @@ class MoveGridItemUseCase @Inject constructor(
             conflictingGridItem.data is GridItemData.Folder
         ) {
             // 拖动到文件夹上时只应触发移入文件夹，其他图标不退避让位。
-            gridRepository.upsertGridItems(gridItems)
+            if (persist) {
+                gridRepository.upsertGridItems(gridItems)
+            }
 
-            return MoveGridItemResult(
-                isSuccess = true,
-                movingGridItem = movingGridItem,
-                conflictingGridItem = conflictingGridItem,
+            return ResolvedMoveGridItems(
+                resolvedGridItems = gridItems.toList(),
+                moveGridItemResult = MoveGridItemResult(
+                    isSuccess = true,
+                    movingGridItem = movingGridItem,
+                    conflictingGridItem = conflictingGridItem,
+                ),
             )
         }
 
         return when (gridItemSection) {
-            GridItemSection.Left -> getMoveGridItemResult(ResolveDirection.Left)
+            GridItemSection.Left -> getResolvedMoveGridItems(ResolveDirection.Left)
 
-            GridItemSection.Right -> getMoveGridItemResult(ResolveDirection.Right)
+            GridItemSection.Right -> getResolvedMoveGridItems(ResolveDirection.Right)
 
             GridItemSection.Center -> {
                 if (movingGridItem.data is GridItemData.Widget ||
                     conflictingGridItem.data is GridItemData.Widget
                 ) {
-                    return MoveGridItemResult(
-                        isSuccess = false,
-                        movingGridItem = movingGridItem,
-                        conflictingGridItem = null,
+                    return ResolvedMoveGridItems(
+                        resolvedGridItems = null,
+                        moveGridItemResult = MoveGridItemResult(
+                            isSuccess = false,
+                            movingGridItem = movingGridItem,
+                            conflictingGridItem = null,
+                        ),
                     )
                 }
 
-                gridRepository.upsertGridItems(gridItems)
+                if (persist) {
+                    gridRepository.upsertGridItems(gridItems)
+                }
 
-                MoveGridItemResult(
-                    isSuccess = true,
-                    movingGridItem = movingGridItem,
-                    conflictingGridItem = conflictingGridItem,
+                ResolvedMoveGridItems(
+                    resolvedGridItems = gridItems.toList(),
+                    moveGridItemResult = MoveGridItemResult(
+                        isSuccess = true,
+                        movingGridItem = movingGridItem,
+                        conflictingGridItem = conflictingGridItem,
+                    ),
                 )
             }
         }
@@ -216,14 +299,18 @@ class MoveGridItemUseCase @Inject constructor(
         gridItems: MutableList<GridItem>,
         columns: Int,
         rows: Int,
-    ): MoveGridItemResult {
+        persist: Boolean,
+    ): ResolvedMoveGridItems {
         val resolveDirection = getRelativeResolveDirection(
             moving = movingGridItem,
             other = conflictingGridItem,
-        ) ?: return MoveGridItemResult(
-            isSuccess = false,
-            movingGridItem = movingGridItem,
-            conflictingGridItem = null,
+        ) ?: return ResolvedMoveGridItems(
+            resolvedGridItems = null,
+            moveGridItemResult = MoveGridItemResult(
+                isSuccess = false,
+                movingGridItem = movingGridItem,
+                conflictingGridItem = null,
+            ),
         )
 
         val resolvedGridItems = resolveConflicts(
@@ -234,14 +321,17 @@ class MoveGridItemUseCase @Inject constructor(
             rows = rows,
         )
 
-        if (resolvedGridItems != null) {
+        if (resolvedGridItems != null && persist) {
             gridRepository.upsertGridItems(resolvedGridItems)
         }
 
-        return MoveGridItemResult(
-            isSuccess = resolvedGridItems != null,
-            movingGridItem = movingGridItem,
-            conflictingGridItem = null,
+        return ResolvedMoveGridItems(
+            resolvedGridItems = resolvedGridItems,
+            moveGridItemResult = MoveGridItemResult(
+                isSuccess = resolvedGridItems != null,
+                movingGridItem = movingGridItem,
+                conflictingGridItem = null,
+            ),
         )
     }
 }

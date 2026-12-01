@@ -122,7 +122,7 @@ internal suspend fun handleDropGridItem(
             handleExistingGridItemSource(
                 // Grid State
                 currentMoveGridItemResult = currentMoveGridItemResult,
-                isMoveGridItemResultFailed = isMoveGridItemResultFailed,
+                drag = drag,
                 lockMovement = lockMovement,
                 // UI State
                 isLongPress = isLongPress,
@@ -767,7 +767,7 @@ private fun calculateGridSize(
 private fun handleExistingGridItemSource(
     // Grid State
     currentMoveGridItemResult: MoveGridItemResult,
-    isMoveGridItemResultFailed: Boolean,
+    drag: Drag,
     lockMovement: Boolean,
     // UI State
     isLongPress: Boolean,
@@ -794,9 +794,9 @@ private fun handleExistingGridItemSource(
         return
     }
 
-    if (isVisibleOverlay &&
-        isMoveGridItemResultFailed
-    ) {
+    // 只有取消拖动才回原位；落点解析失败时也照常提交内存布局，
+    // 图标停留在最近一次有效的格位（含已退避的其他图标），不再“松手就回家”。
+    if (isVisibleOverlay && drag == Drag.Cancel) {
         return cancel()
     }
 

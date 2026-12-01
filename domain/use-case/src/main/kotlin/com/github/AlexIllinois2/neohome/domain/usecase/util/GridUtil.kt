@@ -135,7 +135,7 @@ internal fun getRecursiveFolderGridItems(
 }
 
 /** Converts the repository's grid-item collections into a single domain grid-item list. */
-internal fun GridItems.toGridItems(): List<GridItem> = buildList {
+fun GridItems.toGridItems(): List<GridItem> = buildList {
     addAll(
         applicationInfoGridItems.map { currentApplicationInfoGridItem ->
             currentApplicationInfoGridItem.asGridItem()

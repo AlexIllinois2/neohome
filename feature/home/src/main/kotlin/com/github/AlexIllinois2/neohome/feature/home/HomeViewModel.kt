@@ -412,8 +412,31 @@ internal class HomeViewModel @Inject constructor(
             gridHeight = pendingMoveGridItemArgs.gridHeight,
         )
 
+        val sourceGridItems = getDragSourceGridItems()
+
+        // 整组搬运时，其余已选图标不参与冲突解析：它们即将被批量挪走，
+        // 途中既不退避让位，也不会把落点误判成“合并新建文件夹”。
+        val otherSelectedGridItems = if (isBatchMoveActive) {
+            sourceGridItems.filter { currentGridItem ->
+                currentGridItem.id in _selectedGridItemIds.value &&
+                    currentGridItem.id != pendingMoveGridItemArgs.movingGridItem.id
+            }
+        } else {
+            emptyList()
+        }
+
+        val otherSelectedGridItemIds = otherSelectedGridItems.map { currentGridItem ->
+            currentGridItem.id
+        }.toSet()
+
         val resolvedMoveGridItems = moveGridItemUseCase.resolve(
-            gridItems = getDragSourceGridItems(),
+            gridItems = if (otherSelectedGridItemIds.isEmpty()) {
+                sourceGridItems
+            } else {
+                sourceGridItems.filterNot { currentGridItem ->
+                    currentGridItem.id in otherSelectedGridItemIds
+                }
+            },
             movingGridItem = pendingMoveGridItemArgs.movingGridItem,
             x = pendingMoveGridItemArgs.x,
             y = pendingMoveGridItemArgs.y,
@@ -425,13 +448,24 @@ internal class HomeViewModel @Inject constructor(
 
         // 解析失败时保留上一次成功的页面布局，图标停留在最近的有效格位。
         resolvedMoveGridItems.resolvedGridItems?.let { resolvedGridItems ->
+            // 被剔除的已选图标按原位补回，拖动途中保持原样。
+            val mergedGridItems = if (otherSelectedGridItems.isEmpty()) {
+                resolvedGridItems
+            } else {
+                resolvedGridItems + otherSelectedGridItems.filterNot { selectedGridItem ->
+                    resolvedGridItems.any { currentGridItem ->
+                        currentGridItem.id == selectedGridItem.id
+                    }
+                }
+            }
+
             val associate = pendingMoveGridItemArgs.movingGridItem.associate
             val page = pendingMoveGridItemArgs.movingGridItem.page
 
             _dragGridItems.update { currentDragGridItems ->
                 currentDragGridItems.filterNot { currentGridItem ->
                     currentGridItem.associate == associate && currentGridItem.page == page
-                } + resolvedGridItems
+                } + mergedGridItems
             }
         }
 

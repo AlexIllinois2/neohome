@@ -98,8 +98,13 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
                 }
             }
 
+            // 落点上的冲突图标如果是待批量搬移的选中图标，它的格子松手后会被腾出，
+            // 不应触发合并/新建文件夹，按普通落点处理。
+            val isConflictingWithBatchItem = conflictingGridItem != null &&
+                conflictingGridItem.id in batchGridItemIds
+
             gridRepository.withTransaction {
-                if (conflictingGridItem != null) {
+                if (conflictingGridItem != null && !isConflictingWithBatchItem) {
                     when (conflictingGridItem.data) {
                         is GridItemData.Folder -> {
                             // 进入文件夹的落点不应保留拖动途中发生的退避：先把其余图标
@@ -159,11 +164,19 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
                 } else {
                     // 普通落点：先把全部图标恢复到拖动前快照，再按最终落点重新解析一次。
                     // 途中发生的退避只服务于拖动过程；松手后只有最终落点需要的退避才会保留。
+                    // 整组搬运时，其余待搬移图标从解析输入里剔除：它们的格子即将腾出，
+                    // 拖动图标可以精确落在上面，也不会触发无谓的退避。
                     val snapshotGridItems = dragStartGridItems?.toGridItems()
 
                     if (snapshotGridItems != null && movingGridItemArgs != null) {
                         val resolvedMoveGridItems = moveGridItemUseCase.resolve(
-                            gridItems = snapshotGridItems,
+                            gridItems = if (batchGridItemIds.isEmpty()) {
+                                snapshotGridItems
+                            } else {
+                                snapshotGridItems.filterNot { currentGridItem ->
+                                    currentGridItem.id in batchGridItemIds
+                                }
+                            },
                             movingGridItem = movingGridItem,
                             x = movingGridItemArgs.x,
                             y = movingGridItemArgs.y,
@@ -403,6 +416,7 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
         var newPageCount = homeSettings.pageCount
 
         selectedGridItems.forEach { selectedGridItem ->
+            // 排不到位时留在原位：旧位置在占用列表里已腾出，不会重叠。
             val placedGridItem = findNextAvailableCellFrom(
                 gridItems = occupiedGridItems,
                 gridItem = selectedGridItem,
@@ -410,7 +424,7 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
                 startIndex = cursorIndex,
                 columns = columns,
                 rows = rows,
-            ) ?: return@forEach
+            ) ?: selectedGridItem
 
             occupiedGridItems.add(placedGridItem)
 

@@ -41,11 +41,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -317,18 +322,66 @@ internal fun InteractiveApplicationInfoGridItem(
         )
     }
 
-    GridItemLayoutType(
-        // Layout and Modifier
-        layoutType = gridItemSettings.layoutType,
-        modifier = itemModifier,
-        // Alignment and Arrangement
-        horizontalAlignment = horizontalAlignment,
-        verticalAlignment = verticalAlignment,
-        horizontalArrangement = horizontalArrangement,
-        verticalArrangement = verticalArrangement,
-        // Content
-        iconContent = iconContent,
-        labelContent = labelContent,
-        labelOnlyContent = labelOnlyContent,
-    )
+    Box(modifier = itemModifier) {
+        GridItemLayoutType(
+            // Layout and Modifier
+            layoutType = gridItemSettings.layoutType,
+            modifier = Modifier.fillMaxSize(),
+            // Alignment and Arrangement
+            horizontalAlignment = horizontalAlignment,
+            verticalAlignment = verticalAlignment,
+            horizontalArrangement = horizontalArrangement,
+            verticalArrangement = verticalArrangement,
+            // Content
+            iconContent = iconContent,
+            labelContent = labelContent,
+            labelOnlyContent = labelOnlyContent,
+        )
+
+        if (isMultiSelectMode) {
+            // 多选模式：右上角叠加选择框，选中为实心勾选，未选中为空心圆圈。
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(2.dp)
+                    .size(gridItemSettings.iconSize.dp * 0.3f)
+                    .then(
+                        if (isMultiSelected) {
+                            val checkColor = MaterialTheme.colorScheme.onPrimary
+
+                            Modifier
+                                .background(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    shape = CircleShape,
+                                )
+                                .drawBehind {
+                                    val strokeWidth = size.minDimension * 0.16f
+
+                                    val checkPath = Path().apply {
+                                        moveTo(size.width * 0.26f, size.height * 0.54f)
+                                        lineTo(size.width * 0.44f, size.height * 0.72f)
+                                        lineTo(size.width * 0.76f, size.height * 0.32f)
+                                    }
+
+                                    drawPath(
+                                        path = checkPath,
+                                        color = checkColor,
+                                        style = Stroke(
+                                            width = strokeWidth,
+                                            cap = StrokeCap.Round,
+                                            join = StrokeJoin.Round,
+                                        ),
+                                    )
+                                }
+                        } else {
+                            Modifier.border(
+                                width = 2.dp,
+                                color = textColor.copy(alpha = 0.85f),
+                                shape = CircleShape,
+                            )
+                        },
+                    ),
+            )
+        }
+    }
 }

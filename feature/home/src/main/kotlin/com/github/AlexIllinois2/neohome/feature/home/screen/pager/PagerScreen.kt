@@ -1576,21 +1576,6 @@ internal fun PagerScreen(
                             .padding(top = 12.dp),
                     )
                 }
-
-                if (isMultiSelectMode && !isVisibleOverlay && !pagerScreenState.isDragging) {
-                    MultiSelectHint(
-                        selectedCount = selectedGridItemIds.size,
-                        textColor = getTextColor(
-                            // Text Colors
-                            textColor = textColor,
-                            customTextColor = homeSettings.gridItemSettings.customTextColor,
-                        ),
-                        // Modifier
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 12.dp),
-                    )
-                }
             }
 
             GridPagerIndicator(
@@ -2576,22 +2561,4 @@ private fun UninstallTarget(
             style = MaterialTheme.typography.labelLarge,
         )
     }
-}
-
-/** 多选模式提示：显示已选图标数量与退出方式。 */
-@Composable
-private fun MultiSelectHint(
-    selectedCount: Int,
-    textColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    Text(
-        modifier = modifier
-            .clip(RoundedCornerShape(percent = 50))
-            .background(color = textColor.copy(alpha = 0.12f))
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        text = stringResource(R.string.multi_select_hint, selectedCount),
-        color = textColor,
-        style = MaterialTheme.typography.labelLarge,
-    )
 }

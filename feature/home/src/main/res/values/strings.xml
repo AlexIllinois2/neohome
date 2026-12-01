@@ -44,5 +44,4 @@
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
     <string name="uninstall">Uninstall</string>
-    <string name="multi_select_hint">%1$d selected · Tap empty area or pinch to exit</string>
 </resources>

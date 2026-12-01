@@ -19,7 +19,7 @@ package com.github.AlexIllinois2.neohome.domain.usecase.grid
 
 import com.github.AlexIllinois2.neohome.domain.common.Dispatcher
 import com.github.AlexIllinois2.neohome.domain.common.EblanDispatchers
-import com.github.AlexIllinois2.neohome.domain.grid.findAvailableRegionOnPage
+import com.github.AlexIllinois2.neohome.domain.grid.findNextAvailableCellFrom
 import com.github.AlexIllinois2.neohome.domain.model.grid.Associate
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItem
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemData
@@ -80,8 +80,15 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
             val selectedGridItems = if (selectedGridItemIds.isEmpty()) {
                 emptyList()
             } else {
-                gridRepository.getGridItems().toGridItems().filter { currentGridItem ->
-                    currentGridItem.id in selectedGridItemIds
+                val selectedById = gridRepository.getGridItems().toGridItems()
+                    .filter { currentGridItem ->
+                        currentGridItem.id in selectedGridItemIds
+                    }
+                    .associateBy { currentGridItem -> currentGridItem.id }
+
+                // 保持点选顺序：拖动放置时按点选的先后依次排位。
+                selectedGridItemIds.mapNotNull { currentGridItemId ->
+                    selectedById[currentGridItemId]
                 }
             }
 
@@ -347,7 +354,11 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
         )
     }
 
-    /** 将多选的其他图标依次放进落点所在页的空闲格子；放不下时保持原位。 */
+    /**
+     * 将多选的其他图标按点选顺序，从被拖动图标的落点开始依次向后排：
+     * 已占用的格子跳过，本页排满则继续排到下一页，直到全部排完。
+     * 需要新页时同步扩大 pageCount。
+     */
     private suspend fun placeSelectedGridItemsOnFreeCells(
         movingGridItem: GridItem,
         selectedGridItems: List<GridItem>,
@@ -356,23 +367,52 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
 
         val homeSettings = userDataRepository.userDataFlow.first().homeSettings
 
+        val columns = homeSettings.columns
+        val rows = homeSettings.rows
+
+        // 只看桌面网格的顶层图标；dock 的分页与桌面独立，不参与占位判断。
         val occupiedGridItems = gridRepository.getGridItems()
             .toGridItems()
-            .filter { currentGridItem -> currentGridItem.isTopLevel() }
+            .filter { currentGridItem ->
+                currentGridItem.isTopLevel() && currentGridItem.associate == Associate.Grid
+            }
             .toMutableList()
 
+        // 游标从被拖动图标的最终落点开始：落点格本身已被它占用，
+        // 其余图标从下一个空闲格起紧跟着排下去。
+        val droppedGridItem = occupiedGridItems.find { currentGridItem ->
+            currentGridItem.id == movingGridItem.id
+        } ?: movingGridItem
+
+        var cursorPage = droppedGridItem.page
+        var cursorIndex = droppedGridItem.startRow * columns + droppedGridItem.startColumn
+
+        var newPageCount = homeSettings.pageCount
+
         selectedGridItems.forEach { selectedGridItem ->
-            val placedGridItem = findAvailableRegionOnPage(
+            val placedGridItem = findNextAvailableCellFrom(
                 gridItems = occupiedGridItems,
-                gridItem = selectedGridItem.copy(page = movingGridItem.page),
-                page = movingGridItem.page,
-                columns = homeSettings.columns,
-                rows = homeSettings.rows,
+                gridItem = selectedGridItem,
+                page = cursorPage,
+                startIndex = cursorIndex,
+                columns = columns,
+                rows = rows,
             ) ?: return@forEach
 
             occupiedGridItems.add(placedGridItem)
 
             gridRepository.updateGridItem(placedGridItem)
+
+            cursorPage = placedGridItem.page
+            cursorIndex = placedGridItem.startRow * columns + placedGridItem.startColumn + 1
+
+            newPageCount = maxOf(newPageCount, placedGridItem.page + 1)
+        }
+
+        if (newPageCount > homeSettings.pageCount) {
+            userDataRepository.updateHomeSettings(
+                homeSettings.copy(pageCount = newPageCount),
+            )
         }
     }
 }

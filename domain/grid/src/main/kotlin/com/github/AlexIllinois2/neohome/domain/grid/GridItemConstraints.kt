@@ -218,6 +218,64 @@ suspend fun findAvailableRegionByPage(
 }
 
 /**
+ * Starts at the row-major cell index [startIndex] on [page] and scans forward for the first
+ * region that can contain [gridItem] without overlapping any item in [gridItems].
+ *
+ * Occupied cells are skipped; when a page runs out of free cells the scan continues on the
+ * next page, up to [maxPagesAhead] pages beyond the start.
+ *
+ * @param gridItems The items that already occupy grid regions.
+ * @param gridItem The item to place; its span and other properties are preserved.
+ * @param page The page where the scan starts.
+ * @param startIndex The row-major cell index (row * columns + column) where the scan starts.
+ * @param columns The number of columns on each page.
+ * @param rows The number of rows on each page.
+ * @param maxPagesAhead How many pages beyond the start page the scan may continue onto.
+ * @return A copy of [gridItem] at the first free cell, or `null` if none fits in range.
+ */
+suspend fun findNextAvailableCellFrom(
+    gridItems: List<GridItem>,
+    gridItem: GridItem,
+    page: Int,
+    startIndex: Int,
+    columns: Int,
+    rows: Int,
+    maxPagesAhead: Int = 32,
+): GridItem? {
+    for (currentPage in page until (page + maxPagesAhead)) {
+        currentCoroutineContext().ensureActive()
+
+        val firstIndex = if (currentPage == page) startIndex else 0
+
+        for (index in firstIndex until (columns * rows)) {
+            val row = index / columns
+            val column = index % columns
+
+            if (column + gridItem.columnSpan > columns || row + gridItem.rowSpan > rows) continue
+
+            val candidateGridItem = gridItem.copy(
+                page = currentPage,
+                startColumn = column,
+                startRow = row,
+            )
+
+            val isFree = gridItems.none { currentGridItem ->
+                currentGridItem.page == currentPage && rectanglesOverlap(
+                    moving = candidateGridItem,
+                    other = currentGridItem,
+                )
+            }
+
+            if (isFree) {
+                return candidateGridItem
+            }
+        }
+    }
+
+    return null
+}
+
+/**
  * Finds the first free region for [gridItem] on a specific page.
  *
  * @return A copy of [gridItem] positioned on [page], or `null` when the page has no room.

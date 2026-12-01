@@ -1139,6 +1139,166 @@ class GridItemConstraintsTest {
     }
 
     @Nested
+    inner class FindNextAvailableCellFrom {
+        @Test
+        fun `returns the start cell when it is free`() {
+            val gridItem = getGridItem(
+                startColumn = 0,
+                startRow = 0,
+                columnSpan = 1,
+                rowSpan = 1,
+            )
+
+            val result = runBlocking {
+                findNextAvailableCellFrom(
+                    gridItems = emptyList(),
+                    gridItem = gridItem,
+                    page = 0,
+                    startIndex = 5,
+                    columns = 5,
+                    rows = 4,
+                )
+            }
+
+            assertEquals(
+                gridItem.copy(
+                    page = 0,
+                    startColumn = 0,
+                    startRow = 1,
+                ),
+                result,
+            )
+        }
+
+        @Test
+        fun `skips occupied cells and places at the next free one`() {
+            val gridItem = getGridItem(
+                startColumn = 0,
+                startRow = 0,
+                columnSpan = 1,
+                rowSpan = 1,
+            )
+
+            val occupiedGridItems = listOf(
+                getGridItem(
+                    id = "Occupied-0",
+                    startColumn = 0,
+                    startRow = 1,
+                    columnSpan = 1,
+                    rowSpan = 1,
+                ),
+                getGridItem(
+                    id = "Occupied-1",
+                    startColumn = 1,
+                    startRow = 1,
+                    columnSpan = 1,
+                    rowSpan = 1,
+                ),
+            )
+
+            val result = runBlocking {
+                findNextAvailableCellFrom(
+                    gridItems = occupiedGridItems,
+                    gridItem = gridItem,
+                    page = 0,
+                    startIndex = 5,
+                    columns = 5,
+                    rows = 4,
+                )
+            }
+
+            assertEquals(
+                gridItem.copy(
+                    page = 0,
+                    startColumn = 2,
+                    startRow = 1,
+                ),
+                result,
+            )
+        }
+
+        @Test
+        fun `continues on the next page when the start page has no room`() {
+            val gridItem = getGridItem(
+                startColumn = 0,
+                startRow = 0,
+                columnSpan = 1,
+                rowSpan = 1,
+            )
+
+            val occupiedGridItems = (0 until 5).flatMap { column ->
+                (0 until 4).map { row ->
+                    getGridItem(
+                        id = "Occupied-$column-$row",
+                        startColumn = column,
+                        startRow = row,
+                        columnSpan = 1,
+                        rowSpan = 1,
+                    )
+                }
+            }
+
+            val result = runBlocking {
+                findNextAvailableCellFrom(
+                    gridItems = occupiedGridItems,
+                    gridItem = gridItem,
+                    page = 0,
+                    startIndex = 0,
+                    columns = 5,
+                    rows = 4,
+                )
+            }
+
+            assertEquals(
+                gridItem.copy(
+                    page = 1,
+                    startColumn = 0,
+                    startRow = 0,
+                ),
+                result,
+            )
+        }
+
+        @Test
+        fun `resumes the scan from the cursor index on the start page only`() {
+            val gridItem = getGridItem(
+                startColumn = 0,
+                startRow = 0,
+                columnSpan = 1,
+                rowSpan = 1,
+            )
+
+            val occupiedItem = getGridItem(
+                id = "Occupied",
+                startColumn = 0,
+                startRow = 0,
+                columnSpan = 1,
+                rowSpan = 1,
+            )
+
+            val result = runBlocking {
+                findNextAvailableCellFrom(
+                    gridItems = listOf(occupiedItem),
+                    gridItem = gridItem,
+                    page = 0,
+                    startIndex = 0,
+                    columns = 5,
+                    rows = 4,
+                )
+            }
+
+            assertEquals(
+                gridItem.copy(
+                    page = 0,
+                    startColumn = 1,
+                    startRow = 0,
+                ),
+                result,
+            )
+        }
+    }
+
+    @Nested
     inner class GetDockHeight {
         @Test
         fun `returns zero when dock is disabled`() {

@@ -29,6 +29,7 @@ import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemData.ShortcutC
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemData.ShortcutInfo
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItems
 import com.github.AlexIllinois2.neohome.domain.model.grid.MoveFolderEblanApplicationInfoGridItemResult
+import com.github.AlexIllinois2.neohome.domain.model.grid.MoveGridItemArgs
 import com.github.AlexIllinois2.neohome.domain.model.grid.MoveGridItemResult
 import com.github.AlexIllinois2.neohome.domain.model.home.PageItem
 import com.github.AlexIllinois2.neohome.domain.model.launcherapps.PinItemRequestType
@@ -323,6 +324,9 @@ internal class HomeViewModel @Inject constructor(
     /** 本次拖动首次移动前的桌面快照，用于进入文件夹落点时回滚途中的退避位移。 */
     private var dragStartGridItems: GridItems? = null
 
+    /** 最后一次拖动帧的落点坐标与网格度量，供松手提交时按快照重新解析落点。 */
+    private var lastMoveGridItemArgs: MoveGridItemArgs? = null
+
     fun moveGridItem(
         movingGridItem: GridItem,
         x: Int,
@@ -384,6 +388,15 @@ internal class HomeViewModel @Inject constructor(
 
         this.pendingMoveGridItemArgs = null
 
+        lastMoveGridItemArgs = MoveGridItemArgs(
+            x = pendingMoveGridItemArgs.x,
+            y = pendingMoveGridItemArgs.y,
+            columns = pendingMoveGridItemArgs.columns,
+            rows = pendingMoveGridItemArgs.rows,
+            gridWidth = pendingMoveGridItemArgs.gridWidth,
+            gridHeight = pendingMoveGridItemArgs.gridHeight,
+        )
+
         val resolvedMoveGridItems = moveGridItemUseCase.resolve(
             gridItems = getDragSourceGridItems(),
             movingGridItem = pendingMoveGridItemArgs.movingGridItem,
@@ -440,6 +453,8 @@ internal class HomeViewModel @Inject constructor(
     /** 结束/取消拖动：丢弃内存布局与快照，数据库本就没有写入过拖动中的位移。 */
     private fun resetDragMemory() {
         dragStartGridItems = null
+
+        lastMoveGridItemArgs = null
 
         _dragGridItems.update {
             emptyList()
@@ -556,11 +571,9 @@ internal class HomeViewModel @Inject constructor(
 
         dragStartGridItems = null
 
-        val dragGridItems = _dragGridItems.value
+        val movingGridItemArgs = lastMoveGridItemArgs
 
-        _dragGridItems.update {
-            emptyList()
-        }
+        lastMoveGridItemArgs = null
 
         val selectedGridItemIds = _selectedGridItemIds.value
 
@@ -572,7 +585,7 @@ internal class HomeViewModel @Inject constructor(
             updateGridItemsAfterMoveUseCase(
                 moveGridItemResult = moveGridItemResult,
                 dragStartGridItems = dragStartGridItemsSnapshot,
-                dragGridItems = dragGridItems,
+                movingGridItemArgs = movingGridItemArgs,
                 selectedGridItemIds = selectedGridItemIds,
             )
 
@@ -1186,11 +1199,9 @@ internal class HomeViewModel @Inject constructor(
 
         dragStartGridItems = null
 
-        val dragGridItems = _dragGridItems.value
+        val movingGridItemArgs = lastMoveGridItemArgs
 
-        _dragGridItems.update {
-            emptyList()
-        }
+        lastMoveGridItemArgs = null
 
         val selectedGridItemIds = _selectedGridItemIds.value
 
@@ -1205,7 +1216,7 @@ internal class HomeViewModel @Inject constructor(
                 updateGridItemsAfterMoveUseCase(
                     moveGridItemResult = moveGridItemResult,
                     dragStartGridItems = dragStartGridItemsSnapshot,
-                    dragGridItems = dragGridItems,
+                    movingGridItemArgs = movingGridItemArgs,
                     selectedGridItemIds = selectedGridItemIds,
                 )
             }

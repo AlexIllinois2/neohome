@@ -195,6 +195,7 @@ internal fun InteractiveGridItem(
                 iconPackFilePath = iconPackFilePaths[data.componentName],
                 // Appearance
                 textColor = currentTextColor,
+                iconShape = iconShape,
                 maxLines = maxLines,
                 isVisibleOverlay = isVisibleOverlay,
                 isMultiSelected = isMultiSelected,

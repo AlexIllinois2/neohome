@@ -24,6 +24,7 @@ import com.github.AlexIllinois2.neohome.domain.model.grid.Associate
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItem
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemData
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItems
+import com.github.AlexIllinois2.neohome.domain.model.grid.MoveGridItemArgs
 import com.github.AlexIllinois2.neohome.domain.model.grid.MoveGridItemResult
 import com.github.AlexIllinois2.neohome.domain.repository.FolderGridItemRepository
 import com.github.AlexIllinois2.neohome.domain.repository.GridRepository
@@ -43,6 +44,7 @@ import kotlin.uuid.Uuid
 /** Applies the result of a grid move, including combining items into folders when requested. */
 class UpdateGridItemsAfterMoveUseCase @Inject constructor(
     private val gridRepository: GridRepository,
+    private val moveGridItemUseCase: MoveGridItemUseCase,
     private val folderGridItemRepository: FolderGridItemRepository,
     private val userDataRepository: UserDataRepository,
     private val cleanupFolderGridItemsUseCase: CleanupFolderGridItemsUseCase,
@@ -56,16 +58,16 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
      * @param dragStartGridItems The grid items captured before the drag session moved anything,
      * or `null` when unavailable. When the drop merges into an existing folder, every other item
      * is restored to these positions so that dodges performed en route do not persist.
-     * @param dragGridItems The in-memory layout resolved during the drag (all items on the pages
-     * touched by the drag, with dodges applied). Committed as-is on a plain drop, so dodge
-     * positions become persistent exactly once, at drop time.
+     * @param movingGridItemArgs The pointer coordinates and grid metrics of the final drop
+     * position, used to re-resolve the drop against the snapshot so that dodges performed en
+     * route are discarded and only the dodges required by the final position persist.
      * @param selectedGridItemIds IDs of the items multi-selected during the drag; they follow the
      * dragged item into the folder or new folder, or fill free cells near the drop position.
      */
     suspend operator fun invoke(
         moveGridItemResult: MoveGridItemResult,
         dragStartGridItems: GridItems? = null,
-        dragGridItems: List<GridItem> = emptyList(),
+        movingGridItemArgs: MoveGridItemArgs? = null,
         selectedGridItemIds: List<String> = emptyList(),
     ) {
         withContext(defaultDispatcher) {
@@ -123,14 +125,14 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
                         is GridItemData.ShortcutInfo,
                         is GridItemData.Widget,
                         -> {
-                            // 新建文件夹会占用冲突图标的位置：先提交拖动中退避的其余图标
-                            // （排除冲突项和被拖动项），再建文件夹。
-                            if (dragGridItems.isNotEmpty()) {
+                            // 新建文件夹会占用冲突图标的位置：先把其余图标恢复到拖动前快照
+                            //（途中退避不随松手保留），再建文件夹。
+                            dragStartGridItems?.let { currentGridItems ->
                                 gridRepository.upsertGridItems(
-                                    dragGridItems.filterNot { currentGridItem ->
-                                        currentGridItem.id == conflictingGridItem.id ||
+                                    currentGridItems.toGridItems()
+                                        .filterNot { currentGridItem ->
                                             currentGridItem.id == movingGridItem.id
-                                    },
+                                        },
                                 )
                             }
 
@@ -142,9 +144,33 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
                         }
                     }
                 } else {
-                    // 普通落点：整页提交内存里已解析的布局（含退避位移），此时退避才真正生效。
-                    if (dragGridItems.isNotEmpty()) {
-                        gridRepository.upsertGridItems(dragGridItems)
+                    // 普通落点：先把全部图标恢复到拖动前快照，再按最终落点重新解析一次。
+                    // 途中发生的退避只服务于拖动过程；松手后只有最终落点需要的退避才会保留。
+                    val snapshotGridItems = dragStartGridItems?.toGridItems()
+
+                    if (snapshotGridItems != null && movingGridItemArgs != null) {
+                        val resolvedMoveGridItems = moveGridItemUseCase.resolve(
+                            gridItems = snapshotGridItems,
+                            movingGridItem = movingGridItem,
+                            x = movingGridItemArgs.x,
+                            y = movingGridItemArgs.y,
+                            columns = movingGridItemArgs.columns,
+                            rows = movingGridItemArgs.rows,
+                            gridWidth = movingGridItemArgs.gridWidth,
+                            gridHeight = movingGridItemArgs.gridHeight,
+                        )
+
+                        val resolvedGridItems = resolvedMoveGridItems.resolvedGridItems
+
+                        if (resolvedGridItems != null) {
+                            gridRepository.upsertGridItems(
+                                snapshotGridItems.filterNot { currentGridItem ->
+                                    currentGridItem.isTopLevel() &&
+                                        currentGridItem.page == movingGridItem.page &&
+                                        currentGridItem.associate == movingGridItem.associate
+                                } + resolvedGridItems,
+                            )
+                        }
                     } else {
                         gridRepository.updateGridItem(movingGridItem)
                     }

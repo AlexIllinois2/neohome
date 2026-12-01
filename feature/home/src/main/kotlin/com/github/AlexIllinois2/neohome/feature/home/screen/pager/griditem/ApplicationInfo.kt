@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -64,6 +65,7 @@ import com.github.AlexIllinois2.neohome.domain.model.grid.GridItem
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemData
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemSettings
 import com.github.AlexIllinois2.neohome.domain.model.userdata.EblanActionType
+import com.github.AlexIllinois2.neohome.domain.model.userdata.IconShape
 import com.github.AlexIllinois2.neohome.feature.home.component.GridItemLayoutType
 import com.github.AlexIllinois2.neohome.feature.home.component.gridItemLabelHeight
 import com.github.AlexIllinois2.neohome.feature.home.component.gridItemSharedElement
@@ -91,6 +93,7 @@ internal fun InteractiveApplicationInfoGridItem(
     iconPackFilePath: String?,
     // Appearance
     textColor: Color,
+    iconShape: IconShape,
     maxLines: Int,
     isVisibleOverlay: Boolean,
     isMultiSelected: Boolean,
@@ -245,6 +248,7 @@ internal fun InteractiveApplicationInfoGridItem(
                 contentDescription = null,
                 modifier = Modifier
                     .matchParentSize()
+                    .clip(IconShapeShape(iconShape))
                     .then(iconModifier),
             )
 

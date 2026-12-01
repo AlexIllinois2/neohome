@@ -250,6 +250,8 @@ internal suspend fun handleConflictingGridItem(
     isDragging: State<Boolean>,
     isVisibleOverlay: State<Boolean>,
     lockMovement: State<Boolean>,
+    // 多选拖动激活时禁用悬停打开：文件夹保持关闭，松手即可把整组图标并入。
+    hasSelectedGridItems: Boolean,
     // Layout Dimensions
     intOffset: IntOffset,
     intSize: IntSize,
@@ -268,6 +270,7 @@ internal suspend fun handleConflictingGridItem(
         !isVisibleOverlay.value ||
         !isDragging.value ||
         lockMovement.value ||
+        hasSelectedGridItems ||
         conflictingGridItem.id != gridItemId.value
     ) {
         return

@@ -108,6 +108,10 @@ fun getGridItemSection(
 /**
  * Finds the grid item occupying the cell at the given pixel coordinates, excluding one item ID.
  *
+ * Returns the last match in list order, which is the item rendered visually on top: the grid
+ * renders items in list order and folders come last, so overlapping folders resolve to the one
+ * the user actually sees.
+ *
  * @param id The ID of the item to exclude from the search.
  * @param gridItems The items to search.
  * @param columns The number of columns in the grid.
@@ -116,7 +120,7 @@ fun getGridItemSection(
  * @param y The vertical pixel coordinate, measured from the grid's top edge.
  * @param gridWidth The grid width in pixels.
  * @param gridHeight The grid height in pixels.
- * @return The first matching item, or `null` if no other item occupies that cell.
+ * @return The topmost matching item, or `null` if no other item occupies that cell.
  */
 fun getGridItemByCoordinates(
     id: String,
@@ -131,7 +135,7 @@ fun getGridItemByCoordinates(
     val cellWidth = gridWidth / columns
     val cellHeight = gridHeight / rows
 
-    return gridItems.find { gridItem ->
+    return gridItems.findLast { gridItem ->
         val startColumn = x / cellWidth
         val startRow = y / cellHeight
 

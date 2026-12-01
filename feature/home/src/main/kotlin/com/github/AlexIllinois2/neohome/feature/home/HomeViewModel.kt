@@ -27,6 +27,7 @@ import com.github.AlexIllinois2.neohome.domain.model.grid.Associate
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItem
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemData.ShortcutConfig
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemData.ShortcutInfo
+import com.github.AlexIllinois2.neohome.domain.model.grid.GridItems
 import com.github.AlexIllinois2.neohome.domain.model.grid.MoveFolderEblanApplicationInfoGridItemResult
 import com.github.AlexIllinois2.neohome.domain.model.grid.MoveGridItemResult
 import com.github.AlexIllinois2.neohome.domain.model.home.PageItem
@@ -52,6 +53,7 @@ import com.github.AlexIllinois2.neohome.domain.usecase.folder.MoveFolderGridItem
 import com.github.AlexIllinois2.neohome.domain.usecase.grid.DeleteGridItemUseCase
 import com.github.AlexIllinois2.neohome.domain.usecase.grid.MoveGridItemUseCase
 import com.github.AlexIllinois2.neohome.domain.usecase.grid.ResizeGridItemUseCase
+import com.github.AlexIllinois2.neohome.domain.usecase.grid.RestoreGridItemsSnapshotUseCase
 import com.github.AlexIllinois2.neohome.domain.usecase.grid.UpdateGridItemsAfterMoveUseCase
 import com.github.AlexIllinois2.neohome.domain.usecase.home.GetHomeDataUseCase
 import com.github.AlexIllinois2.neohome.domain.usecase.launcherapps.AddEblanApplicationInfoToHomeScreenUseCase
@@ -120,6 +122,7 @@ internal class HomeViewModel @Inject constructor(
     private val deleteFolderEblanApplicationInfoGridItemsUseCase: DeleteFolderEblanApplicationInfoGridItemsUseCase,
     private val cleanupFolderGridItemsUseCase: CleanupFolderGridItemsUseCase,
     private val compactEmptyPagesUseCase: CompactEmptyPagesUseCase,
+    private val restoreGridItemsSnapshotUseCase: RestoreGridItemsSnapshotUseCase,
 ) : ViewModel() {
     init {
         viewModelScope.launch {
@@ -141,6 +144,10 @@ internal class HomeViewModel @Inject constructor(
 
     private val _moveGridItemResult = MutableStateFlow<MoveGridItemResult?>(null)
     val movedGridItemResult = _moveGridItemResult.asStateFlow()
+
+    /** 拖动期间第二根手指点选的图标 ID（小米桌面式多选）。 */
+    private val _selectedGridItemIds = MutableStateFlow<List<String>>(emptyList())
+    val selectedGridItemIds = _selectedGridItemIds.asStateFlow()
 
     private val defaultDelay = 500L.milliseconds
     private val moveDelay = 50L.milliseconds
@@ -305,6 +312,9 @@ internal class HomeViewModel @Inject constructor(
     val moveFolderEblanApplicationInfoGridItemResult =
         _moveFolderEblanApplicationInfoGridItemResult.asStateFlow()
 
+    /** 本次拖动首次移动前的桌面快照，用于进入文件夹落点时回滚途中的退避位移。 */
+    private var dragStartGridItems: GridItems? = null
+
     fun moveGridItem(
         movingGridItem: GridItem,
         x: Int,
@@ -328,6 +338,10 @@ internal class HomeViewModel @Inject constructor(
 
         // 不加延迟：拖动时每帧直接计算并落库，让目标网格边框跟随手指即时出现。
         moveGridItemJob = viewModelScope.launch {
+            if (dragStartGridItems == null) {
+                dragStartGridItems = gridRepository.getGridItems()
+            }
+
             executePendingMoveGridItem()
         }
     }
@@ -480,14 +494,43 @@ internal class HomeViewModel @Inject constructor(
     }
 
     fun updateGridItemsAfterMove(moveGridItemResult: MoveGridItemResult) {
+        val dragStartGridItemsSnapshot = dragStartGridItems
+
+        dragStartGridItems = null
+
+        val selectedGridItemIds = _selectedGridItemIds.value
+
+        clearSelectedGridItemIds()
+
         viewModelScope.launch {
             moveGridItemJob?.cancelAndJoin()
 
-            updateGridItemsAfterMoveUseCase(moveGridItemResult)
+            updateGridItemsAfterMoveUseCase(
+                moveGridItemResult = moveGridItemResult,
+                dragStartGridItems = dragStartGridItemsSnapshot,
+                selectedGridItemIds = selectedGridItemIds,
+            )
 
             if (moveGridItemResult.conflictingGridItem == null) {
                 resetGridState()
             }
+        }
+    }
+
+    /** 拖动到顶部卸载区的落点不是一次移动：整场拖动的位移全部回滚，图标回到原位。 */
+    fun uninstallGridItem(gridItem: GridItem) {
+        viewModelScope.launch {
+            moveGridItemJob?.cancelAndJoin()
+
+            dragStartGridItems?.let { currentGridItems ->
+                restoreGridItemsSnapshotUseCase(currentGridItems)
+            }
+
+            dragStartGridItems = null
+
+            clearSelectedGridItemIds()
+
+            resetGridState()
         }
     }
 
@@ -504,6 +547,10 @@ internal class HomeViewModel @Inject constructor(
             moveGridItemJob?.cancelAndJoin()
 
             deleteGridItemUseCase(gridItem)
+
+            dragStartGridItems = null
+
+            clearSelectedGridItemIds()
 
             _moveGridItemResult.update {
                 null
@@ -731,6 +778,10 @@ internal class HomeViewModel @Inject constructor(
 
             cleanupFolderGridItemsUseCase()
 
+            dragStartGridItems = null
+
+            clearSelectedGridItemIds()
+
             _isVisibleOverlay.update {
                 false
             }
@@ -773,6 +824,23 @@ internal class HomeViewModel @Inject constructor(
         }
     }
 
+    /** 拖动中点选或取消点选一个图标。 */
+    fun toggleGridItemSelected(gridItemId: String) {
+        _selectedGridItemIds.update { currentGridItemIds ->
+            if (gridItemId in currentGridItemIds) {
+                currentGridItemIds - gridItemId
+            } else {
+                currentGridItemIds + gridItemId
+            }
+        }
+    }
+
+    private fun clearSelectedGridItemIds() {
+        _selectedGridItemIds.update {
+            emptyList()
+        }
+    }
+
     fun updateIsVisibleOverlay(isVisibleOverlay: Boolean) {
         _isVisibleOverlay.update {
             isVisibleOverlay
@@ -787,6 +855,11 @@ internal class HomeViewModel @Inject constructor(
             moveGridItemJob?.cancelAndJoin()
 
             gridRepository.updateGridItem(movingGridItem)
+
+            // 文件夹在拖动中打开后，本次拖动只会走文件夹内部流程，快照不再需要。
+            dragStartGridItems = null
+
+            clearSelectedGridItemIds()
 
             _folderGridItemEntries.update { currentFolderEntries ->
                 currentFolderEntries + folderEntry
@@ -965,6 +1038,10 @@ internal class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             moveGridItemJob?.cancelAndJoin()
 
+            dragStartGridItems = null
+
+            clearSelectedGridItemIds()
+
             _isVisibleOverlay.update {
                 false
             }
@@ -1050,13 +1127,25 @@ internal class HomeViewModel @Inject constructor(
         folderGridItems: List<GridItem>,
         moveGridItemResult: MoveGridItemResult,
     ) {
+        val dragStartGridItemsSnapshot = dragStartGridItems
+
+        dragStartGridItems = null
+
+        val selectedGridItemIds = _selectedGridItemIds.value
+
+        clearSelectedGridItemIds()
+
         viewModelScope.launch {
             moveGridItemJob?.cancelAndJoin()
 
             gridRepository.withTransaction {
                 gridRepository.upsertGridItems(folderGridItems)
 
-                updateGridItemsAfterMoveUseCase(moveGridItemResult)
+                updateGridItemsAfterMoveUseCase(
+                    moveGridItemResult = moveGridItemResult,
+                    dragStartGridItems = dragStartGridItemsSnapshot,
+                    selectedGridItemIds = selectedGridItemIds,
+                )
             }
 
             if (moveGridItemResult.conflictingGridItem == null) {
@@ -1066,6 +1155,10 @@ internal class HomeViewModel @Inject constructor(
     }
 
     private fun resetGridState() {
+        dragStartGridItems = null
+
+        clearSelectedGridItemIds()
+
         _isVisibleOverlay.update {
             false
         }

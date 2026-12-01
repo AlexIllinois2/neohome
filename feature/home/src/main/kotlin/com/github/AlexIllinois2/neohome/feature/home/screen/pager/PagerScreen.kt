@@ -25,6 +25,7 @@ import android.content.ServiceConnection
 import android.content.pm.ActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
+import android.net.Uri
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -45,9 +46,11 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,9 +64,11 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -80,6 +85,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draganddrop.mimeTypes
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
@@ -91,6 +98,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -105,6 +113,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.github.AlexIllinois2.neohome.designsystem.icon.EblanLauncherIcons
 import com.github.AlexIllinois2.neohome.domain.grid.getDockHeight
+import com.github.AlexIllinois2.neohome.domain.grid.getGridItemByCoordinates
 import com.github.AlexIllinois2.neohome.domain.grid.getPageIndicatorHeight
 import com.github.AlexIllinois2.neohome.domain.model.application.EblanApplicationInfo
 import com.github.AlexIllinois2.neohome.domain.model.application.EblanApplicationInfoGroup
@@ -136,6 +145,7 @@ import com.github.AlexIllinois2.neohome.domain.model.userdata.PageIndicatorType
 import com.github.AlexIllinois2.neohome.domain.model.userdata.ScreenOrientation
 import com.github.AlexIllinois2.neohome.domain.model.userdata.TextColor
 import com.github.AlexIllinois2.neohome.domain.model.widget.EblanAppWidgetProviderInfo
+import com.github.AlexIllinois2.neohome.feature.home.R
 import com.github.AlexIllinois2.neohome.feature.home.component.DragTargetBorder
 import com.github.AlexIllinois2.neohome.feature.home.component.GridLayout
 import com.github.AlexIllinois2.neohome.feature.home.component.HomeHandler
@@ -188,6 +198,9 @@ private const val VELOCITY_WINDOW_MS = 250L
 // 中等速度滑动时，页面沿滑动方向移动超过这个页宽比例就视为“快速短滑”提交翻页。
 private const val PAGING_SOFT_FLING_OFFSET_THRESHOLD = 0.06f
 
+// 拖动图标到屏幕顶部的卸载区高度（dp），松手即进入系统卸载流程。
+private const val UNINSTALL_ZONE_HEIGHT_DP = 64
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun PagerScreen(
@@ -230,6 +243,7 @@ internal fun PagerScreen(
     resizeGridItem: GridItem?,
     gridItemSource: GridItemSource?,
     isVisibleOverlay: Boolean,
+    selectedGridItemIds: List<String>,
     // Layout
     paddingValues: PaddingValues,
     modifier: Modifier = Modifier,
@@ -249,6 +263,8 @@ internal fun PagerScreen(
     onUnhideEblanApplicationInfo: (EblanApplicationInfo) -> Unit,
     onResetGridAfterDeleteGridItem: (GridItem) -> Unit,
     onUpdateGridItemsAfterMove: (MoveGridItemResult) -> Unit,
+    onUninstallGridItem: (GridItem) -> Unit,
+    onToggleGridItemSelected: (String) -> Unit,
     onEditGridItem: (String) -> Unit,
     onMoveGridItem: (
         movingGridItem: GridItem,
@@ -468,6 +484,15 @@ internal fun PagerScreen(
     val currentIsVisibleOverlay = rememberUpdatedState(isVisibleOverlay)
     val currentMoveGridItemResult = rememberUpdatedState(moveGridItemResult)
     val hasFolderGridItemEntries = rememberUpdatedState(folderGridItemEntries.isNotEmpty())
+
+    // 多选点选的命中测试需要在事件循环里读取的实时值。
+    val currentGridItemsByPage = rememberUpdatedState(gridItemsByPage)
+    val currentLayoutDirection = rememberUpdatedState(layoutDirection)
+    val currentLeftPadding = rememberUpdatedState(leftPadding)
+    val currentTopPadding = rememberUpdatedState(topPadding)
+    val currentSafeDrawingWidth = rememberUpdatedState(safeDrawingWidth)
+    val currentGridHeight = rememberUpdatedState(gridHeight)
+    val currentOnToggleGridItemSelected = rememberUpdatedState(onToggleGridItemSelected)
     var sharedTransitionLayoutCoordinates by remember {
         mutableStateOf<LayoutCoordinates?>(null)
     }
@@ -564,6 +589,8 @@ internal fun PagerScreen(
 
     val isVisibleFolderGridItems = folderGridItemEntries.isNotEmpty()
 
+    val currentIsVisibleFolderGridItems = rememberUpdatedState(isVisibleFolderGridItems)
+
     val isVisibleFolderEblanApplicationInfos = folderEblanApplicationInfoEntries.isNotEmpty()
 
     val isVisibleFolderGridItemMenu =
@@ -610,6 +637,26 @@ internal fun PagerScreen(
     val isVisibleSparkleGrid = isVisibleSparkle && !isDragOnDock
 
     val isVisibleSparkleDockGrid = isVisibleSparkle && isDragOnDock
+
+    // 拖动图标到顶部卸载区（Launcher3 风格）：仅限从桌面拖起、尚未移入文件夹的顶层应用图标。
+    val uninstallZoneHeightPx = with(density) {
+        UNINSTALL_ZONE_HEIGHT_DP.dp.roundToPx()
+    }
+
+    val movingGridItemData = currentMoveGridItemResult.value?.movingGridItem?.data
+
+    val isVisibleUninstallTarget =
+        currentGridItemSource.value is GridItemSource.Existing &&
+            movingGridItemData is GridItemData.ApplicationInfo &&
+            movingGridItemData.folderId == null &&
+            isVisibleOverlay &&
+            pagerScreenState.isDragging &&
+            !isVisibleFolderGridItems &&
+            !isVisibleFolderEblanApplicationInfos
+
+    val isDragOnUninstallZone =
+        isVisibleUninstallTarget &&
+            (pagerScreenState.dragIntOffset.y - topPadding) < uninstallZoneHeightPx
 
     // 拖拽目标格边框：直接由手指位置每帧计算（与拖落数学一致），不经落库刷新，
     // 快速拖动时边框实时跟随并沿路径闪现。
@@ -744,6 +791,35 @@ internal fun PagerScreen(
         key1 = pagerScreenState.drag,
         key2 = pagerScreenState,
     ) {
+        val movingGridItem = currentMoveGridItemResult.value?.movingGridItem
+        val movingApplicationInfo = movingGridItem?.data as? GridItemData.ApplicationInfo
+
+        // 松手在顶部卸载区：不按普通落点处理，回滚整场拖动并直接打开系统卸载界面；
+        // 若用户在系统弹窗里取消卸载，图标保持原样。
+        val isUninstallDrop =
+            pagerScreenState.drag == Drag.End &&
+                pagerScreenState.isDragging &&
+                currentGridItemSource.value is GridItemSource.Existing &&
+                movingApplicationInfo != null &&
+                movingApplicationInfo.folderId == null &&
+                (pagerScreenState.dragIntOffset.y - topPadding) < uninstallZoneHeightPx
+
+        if (isUninstallDrop && movingGridItem != null) {
+            onUninstallGridItem(movingGridItem)
+
+            runCatching {
+                context.startActivity(
+                    Intent(Intent.ACTION_DELETE).apply {
+                        data = Uri.parse("package:${movingApplicationInfo.packageName}")
+                    },
+                )
+            }
+
+            pagerScreenState.updateIsDragging(false)
+
+            return@LaunchedEffect
+        }
+
         handleDropGridItem(
             // Context and Environment
             context = context,
@@ -972,26 +1048,19 @@ internal fun PagerScreen(
                     },
                 )
             }
-            .pointerInput(
-                isVisibleOverlay,
-                pagerScreenState.isDragging,
-                isVisibleFolderGridItems,
-            ) {
-                if (!isVisibleOverlay ||
-                    !pagerScreenState.isDragging ||
-                    isVisibleFolderGridItems
-                ) {
-                    return@pointerInput
-                }
-
+            .pointerInput(pagerScreenState) {
                 // 拖动图标期间，另一根手指左右滑动可切换桌面页（类似国产桌面）。
                 // 注意：不能用 awaitEachGesture，它在检测器启动时会先等待所有指针抬起，
                 // 导致拖动中的第二根手指永远收不到按下事件。
+                //
+                // pointerInput 只以 pagerScreenState 为 key，作用域长驻不重启；
+                // isDragging 等状态改为在事件循环里实时读取。若把会翻转的状态放进 key，
+                // 拖动中途作用域重启会重置事件历史，第二根手指的按下可能被
+                // “正在拖动的手指”抢走或被跳过，表现为翻页失效。
                 var pagingPointerId: PointerId? = null
 
-                // pointerInput 作用域重启后的首个事件里，正在拖图标的手指
-                // previousPressed 也是 false，会被误判为新按下；首个事件直接跳过。
-                var isFirstEvent = true
+                // 翻页手指的按下位置：抬起时位移小于 touchSlop 视为轻点（多选点选）而非翻页。
+                var tapDownOffset: Offset? = null
 
                 // 待应用的滚动增量与当前滚动任务。
                 // 旧实现每来一个事件就 launch 一个 scroll(UserInput) 协程，而同优先级的
@@ -1009,18 +1078,30 @@ internal fun PagerScreen(
                     while (true) {
                         val event = awaitPointerEvent()
 
-                        if (pagingPointerId == null && !isFirstEvent) {
+                        val isPagingAllowed = currentIsVisibleOverlay.value &&
+                            pagerScreenState.isDragging &&
+                            !currentIsVisibleFolderGridItems.value
+
+                        if (!isPagingAllowed) {
+                            pagingPointerId = null
+                            tapDownOffset = null
+
+                            continue
+                        }
+
+                        // 只认真正的新按下事件；正在拖动的手指此前的 down 已被本作用域
+                        // 观察到（previousPressed 为 true），不会被误认为翻页手指。
+                        if (pagingPointerId == null) {
                             val downChange = event.changes.firstOrNull { currentChange ->
                                 currentChange.pressed && !currentChange.previousPressed
                             }
 
                             if (downChange != null) {
                                 pagingPointerId = downChange.id
+                                tapDownOffset = downChange.position
                                 velocitySamples.clear()
                             }
                         }
-
-                        isFirstEvent = false
 
                         val pagingChange = pagingPointerId?.let { currentPointerId ->
                             event.changes.firstOrNull { currentChange ->
@@ -1029,7 +1110,44 @@ internal fun PagerScreen(
                         } ?: continue
 
                         if (!pagingChange.pressed) {
+                            val downOffset = tapDownOffset
                             pagingPointerId = null
+                            tapDownOffset = null
+
+                            // 第二根手指轻点（几乎未移动）→ 点选/取消点选图标，不触发翻页。
+                            if (downOffset != null &&
+                                (pagingChange.position - downOffset).getDistance() <
+                                viewConfiguration.touchSlop
+                            ) {
+                                val tappedGridItem = getGridItemByCoordinates(
+                                    id = currentMoveGridItemResult.value?.movingGridItem?.id ?: "",
+                                    gridItems = currentGridItemsByPage.value[gridHorizontalPagerState.currentPage].orEmpty(),
+                                    columns = homeSettings.columns,
+                                    rows = homeSettings.rows,
+                                    x = when (currentLayoutDirection.value) {
+                                        LayoutDirection.Rtl -> currentSafeDrawingWidth.value -
+                                            (pagingChange.position.x.roundToInt() - currentLeftPadding.value)
+
+                                        else -> pagingChange.position.x.roundToInt() - currentLeftPadding.value
+                                    },
+                                    y = pagingChange.position.y.roundToInt() - currentTopPadding.value,
+                                    gridWidth = currentSafeDrawingWidth.value,
+                                    gridHeight = currentGridHeight.value,
+                                )
+
+                                val tappedData = tappedGridItem?.data as? GridItemData.ApplicationInfo
+
+                                // 只有 1x1、顶层（不在文件夹里）的应用图标可以加入多选。
+                                if (tappedData != null &&
+                                    tappedData.folderId == null &&
+                                    tappedGridItem.columnSpan == 1 &&
+                                    tappedGridItem.rowSpan == 1
+                                ) {
+                                    currentOnToggleGridItemSelected.value(tappedGridItem.id)
+                                }
+
+                                continue
+                            }
 
                             // 抬起事件里的最终位置也补进采样（可能与最后一次移动事件位置不同），
                             // 但位置没变就不加，避免抬手前的静止把估算速度稀释成 0。
@@ -1277,6 +1395,8 @@ internal fun PagerScreen(
                                 lockMovement = lockMovement,
                                 isDragging = pagerScreenState.isDragging,
                                 showGridItemMenu = pagerScreenState.showGridItemMenu,
+                                isMultiSelected = currentGridItem.id in selectedGridItemIds,
+                                hasSelectedGridItems = selectedGridItemIds.isNotEmpty(),
                                 folderGridItems = currentFolderPopup?.folderGridItems,
                                 previewFolderGridItems = currentFolderPopup?.previewFolderGridItems,
                                 // Callbacks
@@ -1339,6 +1459,21 @@ internal fun PagerScreen(
                                 start = paddingValues.calculateStartPadding(layoutDirection),
                                 end = paddingValues.calculateEndPadding(layoutDirection),
                             ),
+                    )
+                }
+
+                if (isVisibleUninstallTarget) {
+                    UninstallTarget(
+                        isHighlighted = isDragOnUninstallZone,
+                        textColor = getTextColor(
+                            // Text Colors
+                            textColor = textColor,
+                            customTextColor = homeSettings.gridItemSettings.customTextColor,
+                        ),
+                        // Modifier
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 12.dp),
                     )
                 }
             }
@@ -1486,6 +1621,8 @@ internal fun PagerScreen(
                                     lockMovement = lockMovement,
                                     isDragging = pagerScreenState.isDragging,
                                     showGridItemMenu = pagerScreenState.showGridItemMenu,
+                                    isMultiSelected = currentDockGridItem.id in selectedGridItemIds,
+                                    hasSelectedGridItems = selectedGridItemIds.isNotEmpty(),
                                     folderGridItems = currentFolderPopup?.folderGridItems,
                                     previewFolderGridItems = currentFolderPopup?.previewFolderGridItems,
                                     // Callbacks
@@ -2290,6 +2427,36 @@ private fun getLauncherAppsCallback(
         onShortcutsChanged(
             userManagerWrapper.getSerialNumberForUser(user),
             packageName,
+        )
+    }
+}
+
+/** 顶部卸载目标：拖动应用图标到屏幕顶部时出现，悬停时高亮。 */
+@Composable
+private fun UninstallTarget(
+    isHighlighted: Boolean,
+    textColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(percent = 50))
+            .background(color = textColor.copy(alpha = if (isHighlighted) 0.3f else 0.12f))
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            imageVector = EblanLauncherIcons.Delete,
+            contentDescription = stringResource(R.string.uninstall),
+            tint = textColor,
+            modifier = Modifier.size(20.dp),
+        )
+
+        Text(
+            text = stringResource(R.string.uninstall),
+            color = textColor,
+            style = MaterialTheme.typography.labelLarge,
         )
     }
 }

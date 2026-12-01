@@ -635,6 +635,39 @@ class GridItemConstraintsTest {
 
             assertEquals(secondItem, result)
         }
+
+        @Test
+        fun `returns the last item when spans overlap`() {
+            val firstItem = getGridItem(
+                id = "first",
+                startColumn = 1,
+                startRow = 1,
+                columnSpan = 1,
+                rowSpan = 1,
+            )
+
+            val secondItem = getGridItem(
+                id = "second",
+                startColumn = 1,
+                startRow = 1,
+                columnSpan = 1,
+                rowSpan = 1,
+            )
+
+            val result = getGridItemByCoordinates(
+                id = "moving",
+                gridItems = listOf(firstItem, secondItem),
+                columns = 5,
+                rows = 4,
+                x = 150,
+                y = 150,
+                gridWidth = 500,
+                gridHeight = 400,
+            )
+
+            // 列表末尾的图标渲染在最上层：重叠时命中的应是用户看到的那一个。
+            assertEquals(secondItem, result)
+        }
     }
 
     @Nested

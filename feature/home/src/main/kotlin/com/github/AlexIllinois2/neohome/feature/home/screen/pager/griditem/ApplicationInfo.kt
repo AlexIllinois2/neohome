@@ -20,6 +20,7 @@ package com.github.AlexIllinois2.neohome.feature.home.screen.pager.griditem
 import android.graphics.Rect
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -92,6 +93,7 @@ internal fun InteractiveApplicationInfoGridItem(
     textColor: Color,
     maxLines: Int,
     isVisibleOverlay: Boolean,
+    isMultiSelected: Boolean,
     // Shared Transition
     sharedTransitionScope: SharedTransitionScope,
     sharedElementKey: SharedElementKey,
@@ -137,6 +139,18 @@ internal fun InteractiveApplicationInfoGridItem(
     val itemModifier = modifier
         .fillMaxSize()
         .padding(gridItemSettings.padding.dp)
+        .then(
+            // 多选点选后的高亮边框，跟随图标的圆角设置。
+            if (isMultiSelected) {
+                Modifier.border(
+                    width = 2.dp,
+                    color = MaterialTheme.colorScheme.primary,
+                    shape = RoundedCornerShape(gridItemSettings.cornerRadius.dp),
+                )
+            } else {
+                Modifier
+            },
+        )
         .background(
             color = getGridItemBackgroundColor(
                 backgroundColor = gridItemSettings.backgroundColor,

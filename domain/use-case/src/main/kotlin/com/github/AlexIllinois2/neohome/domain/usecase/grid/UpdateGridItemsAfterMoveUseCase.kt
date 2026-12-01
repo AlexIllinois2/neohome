@@ -19,9 +19,11 @@ package com.github.AlexIllinois2.neohome.domain.usecase.grid
 
 import com.github.AlexIllinois2.neohome.domain.common.Dispatcher
 import com.github.AlexIllinois2.neohome.domain.common.EblanDispatchers
+import com.github.AlexIllinois2.neohome.domain.grid.findAvailableRegionOnPage
 import com.github.AlexIllinois2.neohome.domain.model.grid.Associate
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItem
 import com.github.AlexIllinois2.neohome.domain.model.grid.GridItemData
+import com.github.AlexIllinois2.neohome.domain.model.grid.GridItems
 import com.github.AlexIllinois2.neohome.domain.model.grid.MoveGridItemResult
 import com.github.AlexIllinois2.neohome.domain.repository.FolderGridItemRepository
 import com.github.AlexIllinois2.neohome.domain.repository.GridRepository
@@ -30,6 +32,8 @@ import com.github.AlexIllinois2.neohome.domain.usecase.folder.CleanupFolderGridI
 import com.github.AlexIllinois2.neohome.domain.usecase.folder.asPreviewFolders
 import com.github.AlexIllinois2.neohome.domain.usecase.page.CompactEmptyPagesUseCase
 import com.github.AlexIllinois2.neohome.domain.usecase.util.getRecursiveFolderGridItems
+import com.github.AlexIllinois2.neohome.domain.usecase.util.isTopLevel
+import com.github.AlexIllinois2.neohome.domain.usecase.util.toGridItems
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -49,8 +53,17 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
      * Saves the move or applies the requested folder operation for the conflicting item.
      *
      * @param moveGridItemResult The result returned by the grid-item move operation.
+     * @param dragStartGridItems The grid items captured before the drag session moved anything,
+     * or `null` when unavailable. When the drop merges into an existing folder, every other item
+     * is restored to these positions so that dodges performed en route do not persist.
+     * @param selectedGridItemIds IDs of the items multi-selected during the drag; they follow the
+     * dragged item into the folder or new folder, or fill free cells near the drop position.
      */
-    suspend operator fun invoke(moveGridItemResult: MoveGridItemResult) {
+    suspend operator fun invoke(
+        moveGridItemResult: MoveGridItemResult,
+        dragStartGridItems: GridItems? = null,
+        selectedGridItemIds: List<String> = emptyList(),
+    ) {
         withContext(defaultDispatcher) {
             val userData = userDataRepository.userDataFlow.first()
 
@@ -58,10 +71,29 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
 
             val movingGridItem = moveGridItemResult.movingGridItem
 
+            val selectedGridItems = if (selectedGridItemIds.isEmpty()) {
+                emptyList()
+            } else {
+                gridRepository.getGridItems().toGridItems().filter { currentGridItem ->
+                    currentGridItem.id in selectedGridItemIds
+                }
+            }
+
             gridRepository.withTransaction {
                 if (conflictingGridItem != null) {
                     when (conflictingGridItem.data) {
                         is GridItemData.Folder -> {
+                            // 进入文件夹的落点不应保留拖动途中发生的退避：先把其余图标
+                            // 恢复到拖动前的位置，再将被拖动的图标移入文件夹。
+                            dragStartGridItems?.let { currentGridItems ->
+                                gridRepository.upsertGridItems(
+                                    currentGridItems.toGridItems()
+                                        .filterNot { currentGridItem ->
+                                            currentGridItem.id == movingGridItem.id
+                                        },
+                                )
+                            }
+
                             val previewFolderGridItems =
                                 folderGridItemRepository.getFolderGridItemWrappers()
                                     .asPreviewFolders(
@@ -78,6 +110,7 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
                                 conflictingGridItemId = conflictingGridItem.id,
                                 movingGridItem = movingGridItem,
                                 folderGridItems = folderGridItems,
+                                extraGridItems = selectedGridItems,
                             )
                         }
 
@@ -89,11 +122,17 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
                             createNewFolder(
                                 conflictingGridItem = conflictingGridItem,
                                 movingGridItem = movingGridItem,
+                                selectedGridItems = selectedGridItems,
                             )
                         }
                     }
                 } else {
                     gridRepository.updateGridItem(movingGridItem)
+
+                    placeSelectedGridItemsOnFreeCells(
+                        movingGridItem = movingGridItem,
+                        selectedGridItems = selectedGridItems,
+                    )
                 }
 
                 cleanupFolderGridItemsUseCase()
@@ -106,13 +145,14 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
         }
     }
 
-    /** Adds the moved item to an existing folder and assigns it the next child index. */
+    /** Adds the moved item and any multi-selected items to an existing folder. */
     private suspend fun addMovingGridItemIntoFolder(
         conflictingGridItemId: String,
         movingGridItem: GridItem,
         folderGridItems: List<GridItem>,
+        extraGridItems: List<GridItem> = emptyList(),
     ) {
-        val index = folderGridItems.maxOfOrNull { currentGridItem ->
+        var index = folderGridItems.maxOfOrNull { currentGridItem ->
             when (val folderData = currentGridItem.data) {
                 is GridItemData.ApplicationInfo -> folderData.index + 1
                 is GridItemData.ShortcutConfig -> folderData.index + 1
@@ -122,37 +162,42 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
             }
         } ?: 0
 
-        val newData = when (val folderData = movingGridItem.data) {
-            is GridItemData.ApplicationInfo -> folderData.copy(
-                index = index,
-                folderId = conflictingGridItemId,
-            )
+        (listOf(movingGridItem) + extraGridItems).forEach { currentGridItem ->
+            val newData = when (val folderData = currentGridItem.data) {
+                is GridItemData.ApplicationInfo -> folderData.copy(
+                    index = index,
+                    folderId = conflictingGridItemId,
+                )
 
-            is GridItemData.ShortcutInfo -> folderData.copy(
-                index = index,
-                folderId = conflictingGridItemId,
-            )
+                is GridItemData.ShortcutInfo -> folderData.copy(
+                    index = index,
+                    folderId = conflictingGridItemId,
+                )
 
-            is GridItemData.ShortcutConfig -> folderData.copy(
-                index = index,
-                folderId = conflictingGridItemId,
-            )
+                is GridItemData.ShortcutConfig -> folderData.copy(
+                    index = index,
+                    folderId = conflictingGridItemId,
+                )
 
-            is GridItemData.Folder -> folderData.copy(
-                index = index,
-                folderId = conflictingGridItemId,
-            )
+                is GridItemData.Folder -> folderData.copy(
+                    index = index,
+                    folderId = conflictingGridItemId,
+                )
 
-            else -> error("Unsupported addMovingGridItemIntoFolder")
+                else -> error("Unsupported addMovingGridItemIntoFolder")
+            }
+
+            gridRepository.updateGridItem(currentGridItem.copy(data = newData))
+
+            index++
         }
-
-        gridRepository.updateGridItem(movingGridItem.copy(data = newData))
     }
 
-    /** Creates a new folder containing the conflicting item followed by the moved item. */
+    /** Creates a new folder containing the conflicting item, the moved item and any multi-selected items. */
     private suspend fun createNewFolder(
         conflictingGridItem: GridItem,
         movingGridItem: GridItem,
+        selectedGridItems: List<GridItem> = emptyList(),
     ) {
         val id = Uuid.random().toHexString()
 
@@ -211,19 +256,77 @@ class UpdateGridItemsAfterMoveUseCase @Inject constructor(
         }
 
         gridRepository.upsertGridItems(
-            listOf(
-                conflictingGridItem.copy(
-                    id = id,
-                    data = GridItemData.Folder(
-                        label = "New Folder",
-                        icon = null,
-                        index = -1,
-                        folderId = null,
+            buildList {
+                add(
+                    conflictingGridItem.copy(
+                        id = id,
+                        data = GridItemData.Folder(
+                            label = "New Folder",
+                            icon = null,
+                            index = -1,
+                            folderId = null,
+                        ),
                     ),
-                ),
-                conflictingGridItem.copy(data = conflictingData),
-                movingGridItem.copy(data = movingData),
-            ),
+                )
+                add(conflictingGridItem.copy(data = conflictingData))
+                add(movingGridItem.copy(data = movingData))
+                selectedGridItems.forEachIndexed { currentIndex, selectedGridItem ->
+                    val selectedData = when (val data = selectedGridItem.data) {
+                        is GridItemData.ApplicationInfo -> data.copy(
+                            folderId = id,
+                            index = 2 + currentIndex,
+                        )
+
+                        is GridItemData.ShortcutInfo -> data.copy(
+                            folderId = id,
+                            index = 2 + currentIndex,
+                        )
+
+                        is GridItemData.ShortcutConfig -> data.copy(
+                            folderId = id,
+                            index = 2 + currentIndex,
+                        )
+
+                        is GridItemData.Folder -> data.copy(
+                            folderId = id,
+                            index = 2 + currentIndex,
+                        )
+
+                        else -> error("Unsupported createNewFolder")
+                    }
+
+                    add(selectedGridItem.copy(data = selectedData))
+                }
+            },
         )
+    }
+
+    /** 将多选的其他图标依次放进落点所在页的空闲格子；放不下时保持原位。 */
+    private suspend fun placeSelectedGridItemsOnFreeCells(
+        movingGridItem: GridItem,
+        selectedGridItems: List<GridItem>,
+    ) {
+        if (selectedGridItems.isEmpty() || movingGridItem.associate != Associate.Grid) return
+
+        val homeSettings = userDataRepository.userDataFlow.first().homeSettings
+
+        val occupiedGridItems = gridRepository.getGridItems()
+            .toGridItems()
+            .filter { currentGridItem -> currentGridItem.isTopLevel() }
+            .toMutableList()
+
+        selectedGridItems.forEach { selectedGridItem ->
+            val placedGridItem = findAvailableRegionOnPage(
+                gridItems = occupiedGridItems,
+                gridItem = selectedGridItem.copy(page = movingGridItem.page),
+                page = movingGridItem.page,
+                columns = homeSettings.columns,
+                rows = homeSettings.rows,
+            ) ?: return@forEach
+
+            occupiedGridItems.add(placedGridItem)
+
+            gridRepository.updateGridItem(placedGridItem)
+        }
     }
 }

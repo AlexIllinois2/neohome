@@ -108,6 +108,7 @@ internal fun HomeRoute(
     val resizeGridItem by viewModel.resizeGridItem.collectAsStateWithLifecycle()
     val gridItemSource by viewModel.gridItemSource.collectAsStateWithLifecycle()
     val isVisibleOverlay by viewModel.isVisibleOverlay.collectAsStateWithLifecycle()
+    val selectedGridItemIds by viewModel.selectedGridItemIds.collectAsStateWithLifecycle()
     val folderEblanApplicationInfoPopups by viewModel.folderEblanApplicationInfoPopups.collectAsStateWithLifecycle()
     val folderEblanApplicationInfoEntries by viewModel.folderEblanApplicationInfoEntries.collectAsStateWithLifecycle()
     val moveFolderEblanApplicationInfoGridItemResult by viewModel.moveFolderEblanApplicationInfoGridItemResult.collectAsStateWithLifecycle()
@@ -117,6 +118,7 @@ internal fun HomeRoute(
         homeUiState = homeUiState,
         screen = screen,
         isVisibleOverlay = isVisibleOverlay,
+        selectedGridItemIds = selectedGridItemIds,
         configureResultCode = configureResultCode,
         modifier = modifier,
         // Pages and Grid Data
@@ -173,6 +175,8 @@ internal fun HomeRoute(
         onUpdateFolderGridItemLabel = viewModel::updateFolderGridItemLabel,
         onUpdateMoveGridItemResult = viewModel::updateMoveGridItemResult,
         onUpdateGridItemsAfterMove = viewModel::updateGridItemsAfterMove,
+        onUninstallGridItem = viewModel::uninstallGridItem,
+        onToggleGridItemSelected = viewModel::toggleGridItemSelected,
         onResizeGridItem = viewModel::resizeGridItem,
         onUpdateResizeGridItem = viewModel::updateResizeGridItem,
         onResetGridAfterResize = viewModel::resetGridAfterResize,
@@ -210,6 +214,7 @@ internal fun HomeScreen(
     homeUiState: HomeUiState,
     screen: Screen,
     isVisibleOverlay: Boolean,
+    selectedGridItemIds: List<String>,
     configureResultCode: Int?,
     modifier: Modifier = Modifier,
     // Pages and Grid Data
@@ -300,6 +305,8 @@ internal fun HomeScreen(
     ) -> Unit,
     onUpdateMoveGridItemResult: (MoveGridItemResult) -> Unit,
     onUpdateGridItemsAfterMove: (MoveGridItemResult) -> Unit,
+    onUninstallGridItem: (GridItem) -> Unit,
+    onToggleGridItemSelected: (String) -> Unit,
     onResizeGridItem: (
         gridItem: GridItem,
         columns: Int,
@@ -396,6 +403,7 @@ internal fun HomeScreen(
                 screenHeight = screenIntSize.height,
                 paddingValues = paddingValues,
                 isVisibleOverlay = isVisibleOverlay,
+                selectedGridItemIds = selectedGridItemIds,
                 configureResultCode = configureResultCode,
                 pageItems = pageItems,
                 // Data Providers
@@ -443,6 +451,8 @@ internal fun HomeScreen(
                 onFlushPendingMoveGridItem = onFlushPendingMoveGridItem,
                 onUpdateFolderGridItemLabel = onUpdateFolderGridItemLabel,
                 onUpdateGridItemsAfterMove = onUpdateGridItemsAfterMove,
+                onUninstallGridItem = onUninstallGridItem,
+                onToggleGridItemSelected = onToggleGridItemSelected,
                 onUpdateMoveGridItemResult = onUpdateMoveGridItemResult,
                 // Pin Item Actions
                 onGetPinGridItem = onGetPinGridItem,
@@ -497,6 +507,7 @@ private fun Success(
     screenHeight: Int,
     paddingValues: PaddingValues,
     isVisibleOverlay: Boolean,
+    selectedGridItemIds: List<String>,
     configureResultCode: Int?,
     pageItems: List<PageItem>?,
     // Data Providers
@@ -568,6 +579,8 @@ private fun Success(
         label: String,
     ) -> Unit,
     onUpdateGridItemsAfterMove: (MoveGridItemResult) -> Unit,
+    onUninstallGridItem: (GridItem) -> Unit,
+    onToggleGridItemSelected: (String) -> Unit,
     onUpdateMoveGridItemResult: (MoveGridItemResult) -> Unit,
     // Pin Item Actions
     onGetPinGridItem: (PinItemRequestType) -> Unit,
@@ -720,6 +733,7 @@ private fun Success(
                     resizeGridItem = resizeGridItem,
                     gridItemSource = gridItemSource,
                     isVisibleOverlay = isVisibleOverlay,
+                    selectedGridItemIds = selectedGridItemIds,
                     // Layout
                     paddingValues = paddingValues,
                     // Callbacks - Data Management
@@ -738,6 +752,8 @@ private fun Success(
                     onUnhideEblanApplicationInfo = onUnhideEblanApplicationInfo,
                     onResetGridAfterDeleteGridItem = onResetGridAfterDeleteGridItem,
                     onUpdateGridItemsAfterMove = onUpdateGridItemsAfterMove,
+                    onUninstallGridItem = onUninstallGridItem,
+                    onToggleGridItemSelected = onToggleGridItemSelected,
                     onEditGridItem = onEditGridItem,
                     onMoveGridItem = onMoveGridItem,
                     onCancelPendingMoveGridItem = onCancelPendingMoveGridItem,

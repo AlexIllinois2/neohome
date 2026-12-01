@@ -99,6 +99,8 @@ internal fun InteractiveGridItem(
     lockMovement: Boolean,
     isDragging: Boolean,
     showGridItemMenu: Boolean,
+    isMultiSelected: Boolean,
+    hasSelectedGridItems: Boolean,
     folderGridItems: List<GridItem>?,
     previewFolderGridItems: List<GridItem>?,
     modifier: Modifier = Modifier,
@@ -195,6 +197,7 @@ internal fun InteractiveGridItem(
                 textColor = currentTextColor,
                 maxLines = maxLines,
                 isVisibleOverlay = isVisibleOverlay,
+                isMultiSelected = isMultiSelected,
                 // Shared Transition
                 sharedTransitionScope = sharedTransitionScope,
                 sharedElementKey = sharedElementKey,
@@ -287,6 +290,7 @@ internal fun InteractiveGridItem(
                 moveGridItemResult = moveGridItemResult,
                 drag = drag,
                 lockMovement = lockMovement,
+                hasSelectedGridItems = hasSelectedGridItems,
                 // Appearance
                 textColor = currentTextColor,
                 iconShape = iconShape,

@@ -114,6 +114,7 @@ internal fun InteractiveFolderGridItem(
     moveGridItemResult: MoveGridItemResult?,
     drag: Drag,
     lockMovement: Boolean,
+    hasSelectedGridItems: Boolean,
     // Appearance
     textColor: Color,
     iconShape: IconShape,
@@ -194,6 +195,7 @@ internal fun InteractiveFolderGridItem(
             isDragging = currentIsDragging,
             isVisibleOverlay = currentIsVisibleOverlay,
             lockMovement = currentLockMovement,
+            hasSelectedGridItems = hasSelectedGridItems,
             // Layout Dimensions
             intOffset = intOffset,
             intSize = intSize,

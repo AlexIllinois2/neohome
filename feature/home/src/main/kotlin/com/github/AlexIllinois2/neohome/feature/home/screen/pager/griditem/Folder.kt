@@ -115,6 +115,7 @@ internal fun InteractiveFolderGridItem(
     drag: Drag,
     lockMovement: Boolean,
     hasSelectedGridItems: Boolean,
+    isMultiSelectMode: Boolean,
     // Appearance
     textColor: Color,
     iconShape: IconShape,
@@ -168,6 +169,7 @@ internal fun InteractiveFolderGridItem(
     val currentOnLongPressGridItem by rememberUpdatedState(onLongPressGridItem)
     val currentOnTapFolderGridItem by rememberUpdatedState(onTapFolderGridItem)
     val currentOnShowFolderWhenDragging by rememberUpdatedState(onShowFolderWhenDragging)
+    val currentIsMultiSelectMode by rememberUpdatedState(isMultiSelectMode)
 
     val textAlpha = if (hasInteraction) 0f else 1f
     val iconAlpha = if (hasInteraction || isVisibleFolder) 0f else 1f
@@ -220,16 +222,19 @@ internal fun InteractiveFolderGridItem(
                     detectTapGestures(
                         onDoubleTap = if (gridItem.doubleTap.eblanActionType != EblanActionType.None) {
                             {
-                                handleEblanAction(
-                                    // Context and Action
-                                    context = context,
-                                    eblanAction = gridItem.doubleTap,
-                                    // System Wrappers
-                                    launcherApps = launcherApps,
-                                    statusBarManagerWrapper = androidStatusBarManagerWrapper,
-                                    // Callbacks
-                                    onOpenSearch = currentOnOpenSearch,
-                                )
+                                // 多选模式下双击不打开动作。
+                                if (!currentIsMultiSelectMode) {
+                                    handleEblanAction(
+                                        // Context and Action
+                                        context = context,
+                                        eblanAction = gridItem.doubleTap,
+                                        // System Wrappers
+                                        launcherApps = launcherApps,
+                                        statusBarManagerWrapper = androidStatusBarManagerWrapper,
+                                        // Callbacks
+                                        onOpenSearch = currentOnOpenSearch,
+                                    )
+                                }
                             }
                         } else {
                             null
@@ -244,16 +249,19 @@ internal fun InteractiveFolderGridItem(
                             )
                         },
                         onTap = {
-                            currentOnTapFolderGridItem(
-                                FolderEntry(
-                                    id = gridItem.id,
-                                    x = intOffset.x,
-                                    y = intOffset.y,
-                                    width = intSize.width,
-                                    height = intSize.height,
-                                    isCloseFolder = false,
-                                ),
-                            )
+                            // 多选模式下点按文件夹不打开，保持多选界面稳定。
+                            if (!currentIsMultiSelectMode) {
+                                currentOnTapFolderGridItem(
+                                    FolderEntry(
+                                        id = gridItem.id,
+                                        x = intOffset.x,
+                                        y = intOffset.y,
+                                        width = intSize.width,
+                                        height = intSize.height,
+                                        isCloseFolder = false,
+                                    ),
+                                )
+                            }
                         },
                     )
                 }

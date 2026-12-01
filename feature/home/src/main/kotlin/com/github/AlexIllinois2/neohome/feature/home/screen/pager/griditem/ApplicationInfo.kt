@@ -97,6 +97,7 @@ internal fun InteractiveApplicationInfoGridItem(
     maxLines: Int,
     isVisibleOverlay: Boolean,
     isMultiSelected: Boolean,
+    isMultiSelectMode: Boolean,
     // Shared Transition
     sharedTransitionScope: SharedTransitionScope,
     sharedElementKey: SharedElementKey,
@@ -116,6 +117,7 @@ internal fun InteractiveApplicationInfoGridItem(
         intSize: IntSize,
         sharedElementKey: SharedElementKey,
     ) -> Unit,
+    onToggleGridItemSelected: (String) -> Unit,
 ) {
     val androidLauncherAppsWrapper = LocalLauncherApps.current
     val androidStatusBarManagerWrapper = LocalStatusBarManager.current
@@ -130,6 +132,8 @@ internal fun InteractiveApplicationInfoGridItem(
 
     val currentOnOpenSearch by rememberUpdatedState(onOpenSearch)
     val currentOnLongPressGridItem by rememberUpdatedState(onLongPressGridItem)
+    val currentIsMultiSelectMode by rememberUpdatedState(isMultiSelectMode)
+    val currentOnToggleGridItemSelected by rememberUpdatedState(onToggleGridItemSelected)
 
     val iconPath = getGridItemIconPath(
         data = data,
@@ -167,16 +171,19 @@ internal fun InteractiveApplicationInfoGridItem(
                     detectTapGestures(
                         onDoubleTap = if (gridItem.doubleTap.eblanActionType != EblanActionType.None) {
                             {
-                                handleEblanAction(
-                                    // Context and Action
-                                    context = context,
-                                    eblanAction = gridItem.doubleTap,
-                                    // System Wrappers
-                                    launcherApps = androidLauncherAppsWrapper,
-                                    statusBarManagerWrapper = androidStatusBarManagerWrapper,
-                                    // Callbacks
-                                    onOpenSearch = currentOnOpenSearch,
-                                )
+                                // 多选模式下双击不触发动作，只保留点选。
+                                if (!currentIsMultiSelectMode) {
+                                    handleEblanAction(
+                                        // Context and Action
+                                        context = context,
+                                        eblanAction = gridItem.doubleTap,
+                                        // System Wrappers
+                                        launcherApps = androidLauncherAppsWrapper,
+                                        statusBarManagerWrapper = androidStatusBarManagerWrapper,
+                                        // Callbacks
+                                        onOpenSearch = currentOnOpenSearch,
+                                    )
+                                }
                             }
                         } else {
                             null
@@ -191,11 +198,16 @@ internal fun InteractiveApplicationInfoGridItem(
                             )
                         },
                         onTap = {
-                            androidLauncherAppsWrapper.startMainActivity(
-                                serialNumber = data.serialNumber,
-                                componentName = data.componentName,
-                                sourceBounds = sourceBounds,
-                            )
+                            // 多选模式下点按图标切换选中状态，不打开应用。
+                            if (currentIsMultiSelectMode) {
+                                currentOnToggleGridItemSelected(gridItem.id)
+                            } else {
+                                androidLauncherAppsWrapper.startMainActivity(
+                                    serialNumber = data.serialNumber,
+                                    componentName = data.componentName,
+                                    sourceBounds = sourceBounds,
+                                )
+                            }
                         },
                     )
                 }

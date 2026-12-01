@@ -101,6 +101,7 @@ internal fun InteractiveGridItem(
     showGridItemMenu: Boolean,
     isMultiSelected: Boolean,
     hasSelectedGridItems: Boolean,
+    isMultiSelectMode: Boolean,
     folderGridItems: List<GridItem>?,
     previewFolderGridItems: List<GridItem>?,
     modifier: Modifier = Modifier,
@@ -119,6 +120,7 @@ internal fun InteractiveGridItem(
         sharedElementKey: SharedElementKey,
     ) -> Unit,
     onTapFolderGridItem: (FolderEntry) -> Unit,
+    onToggleGridItemSelected: (String) -> Unit,
     onDragGridItem: () -> Unit,
 ) {
     val isSelected =
@@ -199,6 +201,7 @@ internal fun InteractiveGridItem(
                 maxLines = maxLines,
                 isVisibleOverlay = isVisibleOverlay,
                 isMultiSelected = isMultiSelected,
+                isMultiSelectMode = isMultiSelectMode,
                 // Shared Transition
                 sharedTransitionScope = sharedTransitionScope,
                 sharedElementKey = sharedElementKey,
@@ -212,6 +215,7 @@ internal fun InteractiveGridItem(
                 // Callbacks
                 onOpenSearch = onOpenSearch,
                 onLongPressGridItem = onLongPressGridItem,
+                onToggleGridItemSelected = onToggleGridItemSelected,
             )
         }
 
@@ -247,6 +251,7 @@ internal fun InteractiveGridItem(
                 isVisibleOverlay = isVisibleOverlay,
                 hasInteraction = hasInteraction,
                 animations = animations,
+                isMultiSelectMode = isMultiSelectMode,
                 // Appearance
                 textColor = currentTextColor,
                 sourceBounds = sourceBounds,
@@ -292,6 +297,7 @@ internal fun InteractiveGridItem(
                 drag = drag,
                 lockMovement = lockMovement,
                 hasSelectedGridItems = hasSelectedGridItems,
+                isMultiSelectMode = isMultiSelectMode,
                 // Appearance
                 textColor = currentTextColor,
                 iconShape = iconShape,
@@ -330,6 +336,7 @@ internal fun InteractiveGridItem(
                 isVisibleOverlay = isVisibleOverlay,
                 hasInteraction = hasInteraction,
                 animations = animations,
+                isMultiSelectMode = isMultiSelectMode,
                 // Appearance and Styling
                 textColor = currentTextColor,
                 maxLines = maxLines,

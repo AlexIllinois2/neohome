@@ -83,6 +83,7 @@ internal fun InteractiveShortcutConfigGridItem(
     isVisibleOverlay: Boolean,
     hasInteraction: Boolean,
     animations: Boolean,
+    isMultiSelectMode: Boolean,
     // Appearance and Styling
     textColor: Color,
     maxLines: Int,
@@ -119,6 +120,7 @@ internal fun InteractiveShortcutConfigGridItem(
 
     val currentOnOpenSearch by rememberUpdatedState(onOpenSearch)
     val currentOnLongPressGridItem by rememberUpdatedState(onLongPressGridItem)
+    val currentIsMultiSelectMode by rememberUpdatedState(isMultiSelectMode)
 
     val iconPath = getGridItemIconPath(data = data)
     val label = getGridItemLabel(data).toString()
@@ -139,16 +141,19 @@ internal fun InteractiveShortcutConfigGridItem(
                     detectTapGestures(
                         onDoubleTap = if (gridItem.doubleTap.eblanActionType != EblanActionType.None) {
                             {
-                                handleEblanAction(
-                                    // Context and Action
-                                    context = context,
-                                    eblanAction = gridItem.doubleTap,
-                                    // System Wrappers
-                                    launcherApps = launcherApps,
-                                    statusBarManagerWrapper = androidStatusBarManagerWrapper,
-                                    // Callbacks
-                                    onOpenSearch = currentOnOpenSearch,
-                                )
+                                // 多选模式下双击不触发动作。
+                                if (!currentIsMultiSelectMode) {
+                                    handleEblanAction(
+                                        // Context and Action
+                                        context = context,
+                                        eblanAction = gridItem.doubleTap,
+                                        // System Wrappers
+                                        launcherApps = launcherApps,
+                                        statusBarManagerWrapper = androidStatusBarManagerWrapper,
+                                        // Callbacks
+                                        onOpenSearch = currentOnOpenSearch,
+                                    )
+                                }
                             }
                         } else {
                             null
@@ -163,8 +168,11 @@ internal fun InteractiveShortcutConfigGridItem(
                             )
                         },
                         onTap = {
-                            data.shortcutIntentUri?.let { currentShortcutIntentUri ->
-                                context.startActivity(parseUri(currentShortcutIntentUri, 0))
+                            // 多选模式下点按快捷配置无动作，保持多选界面稳定。
+                            if (!currentIsMultiSelectMode) {
+                                data.shortcutIntentUri?.let { currentShortcutIntentUri ->
+                                    context.startActivity(parseUri(currentShortcutIntentUri, 0))
+                                }
                             }
                         },
                     )

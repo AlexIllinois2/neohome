@@ -109,6 +109,7 @@ internal fun HomeRoute(
     val gridItemSource by viewModel.gridItemSource.collectAsStateWithLifecycle()
     val isVisibleOverlay by viewModel.isVisibleOverlay.collectAsStateWithLifecycle()
     val selectedGridItemIds by viewModel.selectedGridItemIds.collectAsStateWithLifecycle()
+    val isMultiSelectMode by viewModel.isMultiSelectMode.collectAsStateWithLifecycle()
     val dragGridItems by viewModel.dragGridItems.collectAsStateWithLifecycle()
     val folderEblanApplicationInfoPopups by viewModel.folderEblanApplicationInfoPopups.collectAsStateWithLifecycle()
     val folderEblanApplicationInfoEntries by viewModel.folderEblanApplicationInfoEntries.collectAsStateWithLifecycle()
@@ -120,6 +121,7 @@ internal fun HomeRoute(
         screen = screen,
         isVisibleOverlay = isVisibleOverlay,
         selectedGridItemIds = selectedGridItemIds,
+        isMultiSelectMode = isMultiSelectMode,
         dragGridItems = dragGridItems,
         configureResultCode = configureResultCode,
         modifier = modifier,
@@ -179,6 +181,7 @@ internal fun HomeRoute(
         onUpdateGridItemsAfterMove = viewModel::updateGridItemsAfterMove,
         onUninstallGridItem = viewModel::uninstallGridItem,
         onToggleGridItemSelected = viewModel::toggleGridItemSelected,
+        onSetMultiSelectMode = viewModel::setMultiSelectMode,
         onResizeGridItem = viewModel::resizeGridItem,
         onUpdateResizeGridItem = viewModel::updateResizeGridItem,
         onResetGridAfterResize = viewModel::resetGridAfterResize,
@@ -217,6 +220,7 @@ internal fun HomeScreen(
     screen: Screen,
     isVisibleOverlay: Boolean,
     selectedGridItemIds: List<String>,
+    isMultiSelectMode: Boolean,
     dragGridItems: List<GridItem>,
     configureResultCode: Int?,
     modifier: Modifier = Modifier,
@@ -310,6 +314,7 @@ internal fun HomeScreen(
     onUpdateGridItemsAfterMove: (MoveGridItemResult) -> Unit,
     onUninstallGridItem: (GridItem) -> Unit,
     onToggleGridItemSelected: (String) -> Unit,
+    onSetMultiSelectMode: (Boolean) -> Unit,
     onResizeGridItem: (
         gridItem: GridItem,
         columns: Int,
@@ -407,6 +412,7 @@ internal fun HomeScreen(
                 paddingValues = paddingValues,
                 isVisibleOverlay = isVisibleOverlay,
                 selectedGridItemIds = selectedGridItemIds,
+                isMultiSelectMode = isMultiSelectMode,
                 dragGridItems = dragGridItems,
                 configureResultCode = configureResultCode,
                 pageItems = pageItems,
@@ -457,6 +463,7 @@ internal fun HomeScreen(
                 onUpdateGridItemsAfterMove = onUpdateGridItemsAfterMove,
                 onUninstallGridItem = onUninstallGridItem,
                 onToggleGridItemSelected = onToggleGridItemSelected,
+                onSetMultiSelectMode = onSetMultiSelectMode,
                 onUpdateMoveGridItemResult = onUpdateMoveGridItemResult,
                 // Pin Item Actions
                 onGetPinGridItem = onGetPinGridItem,
@@ -512,6 +519,7 @@ private fun Success(
     paddingValues: PaddingValues,
     isVisibleOverlay: Boolean,
     selectedGridItemIds: List<String>,
+    isMultiSelectMode: Boolean,
     dragGridItems: List<GridItem>,
     configureResultCode: Int?,
     pageItems: List<PageItem>?,
@@ -586,6 +594,7 @@ private fun Success(
     onUpdateGridItemsAfterMove: (MoveGridItemResult) -> Unit,
     onUninstallGridItem: (GridItem) -> Unit,
     onToggleGridItemSelected: (String) -> Unit,
+    onSetMultiSelectMode: (Boolean) -> Unit,
     onUpdateMoveGridItemResult: (MoveGridItemResult) -> Unit,
     // Pin Item Actions
     onGetPinGridItem: (PinItemRequestType) -> Unit,
@@ -747,6 +756,7 @@ private fun Success(
                     gridItemSource = gridItemSource,
                     isVisibleOverlay = isVisibleOverlay,
                     selectedGridItemIds = selectedGridItemIds,
+                    isMultiSelectMode = isMultiSelectMode,
                     // Layout
                     paddingValues = paddingValues,
                     // Callbacks - Data Management
@@ -767,6 +777,7 @@ private fun Success(
                     onUpdateGridItemsAfterMove = onUpdateGridItemsAfterMove,
                     onUninstallGridItem = onUninstallGridItem,
                     onToggleGridItemSelected = onToggleGridItemSelected,
+                    onSetMultiSelectMode = onSetMultiSelectMode,
                     onEditGridItem = onEditGridItem,
                     onMoveGridItem = onMoveGridItem,
                     onCancelPendingMoveGridItem = onCancelPendingMoveGridItem,

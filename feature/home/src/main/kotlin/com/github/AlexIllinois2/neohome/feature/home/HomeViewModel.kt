@@ -154,9 +154,13 @@ internal class HomeViewModel @Inject constructor(
     private val _dragGridItems = MutableStateFlow<List<GridItem>>(emptyList())
     val dragGridItems = _dragGridItems.asStateFlow()
 
-    /** 拖动期间第二根手指点选的图标 ID（小米桌面式多选）。 */
+    /** 多选模式下已选中的图标 ID（小米桌面式多选）。 */
     private val _selectedGridItemIds = MutableStateFlow<List<String>>(emptyList())
     val selectedGridItemIds = _selectedGridItemIds.asStateFlow()
+
+    /** 多选模式（小米桌面式）：双指捏合进入，点按图标多选，拖动其中一个整组搬运。 */
+    private val _isMultiSelectMode = MutableStateFlow(false)
+    val isMultiSelectMode = _isMultiSelectMode.asStateFlow()
 
     private val defaultDelay = 500L.milliseconds
     private val moveDelay = 50L.milliseconds
@@ -327,6 +331,12 @@ internal class HomeViewModel @Inject constructor(
     /** 最后一次拖动帧的落点坐标与网格度量，供松手提交时按快照重新解析落点。 */
     private var lastMoveGridItemArgs: MoveGridItemArgs? = null
 
+    /**
+     * 本次拖动是否为多选整组搬运：仅在多选模式下拖动“已选中”的图标时成立。
+     * 在拖动开始时判定一次，拖动中点选/取消不影响整组范围。
+     */
+    private var isBatchMoveActive = false
+
     fun moveGridItem(
         movingGridItem: GridItem,
         x: Int,
@@ -345,6 +355,11 @@ internal class HomeViewModel @Inject constructor(
             gridWidth = gridWidth,
             gridHeight = gridHeight,
         )
+
+        // 新的一场拖动：判定是否为多选整组搬运（多选模式下拖动已选中的图标）。
+        if (dragStartGridItems == null) {
+            updateBatchMoveState(movingGridItem.id)
+        }
 
         moveGridItemJob?.cancel()
 
@@ -456,11 +471,19 @@ internal class HomeViewModel @Inject constructor(
 
         lastMoveGridItemArgs = null
 
+        isBatchMoveActive = false
+
         _dragGridItems.update {
             emptyList()
         }
 
         clearSelectedGridItemIds()
+    }
+
+    /** 在拖动开始时判定整组搬运是否生效：多选模式下拖动“已选中”的图标才生效。 */
+    private fun updateBatchMoveState(movingGridItemId: String) {
+        isBatchMoveActive =
+            _isMultiSelectMode.value && movingGridItemId in _selectedGridItemIds.value
     }
 
     fun cancelPendingMoveGridItem() {
@@ -575,9 +598,25 @@ internal class HomeViewModel @Inject constructor(
 
         lastMoveGridItemArgs = null
 
-        val selectedGridItemIds = _selectedGridItemIds.value
+        // 只有整组搬运生效时才带上多选图标；多选模式下拖动未选中图标时单独移动。
+        val isBatchMove = isBatchMoveActive
+
+        val selectedGridItemIds = if (isBatchMove) {
+            _selectedGridItemIds.value
+        } else {
+            emptyList()
+        }
 
         clearSelectedGridItemIds()
+
+        if (isBatchMove) {
+            isBatchMoveActive = false
+
+            // 整组搬运完成，多选模式随之结束。
+            _isMultiSelectMode.update {
+                false
+            }
+        }
 
         viewModelScope.launch {
             moveGridItemJob?.cancelAndJoin()
@@ -896,7 +935,7 @@ internal class HomeViewModel @Inject constructor(
         }
     }
 
-    /** 拖动中点选或取消点选一个图标。 */
+    /** 多选模式下点按或取消点选一个图标。 */
     fun toggleGridItemSelected(gridItemId: String) {
         _selectedGridItemIds.update { currentGridItemIds ->
             if (gridItemId in currentGridItemIds) {
@@ -904,6 +943,20 @@ internal class HomeViewModel @Inject constructor(
             } else {
                 currentGridItemIds + gridItemId
             }
+        }
+    }
+
+    /**
+     * 进入/退出多选模式（小米桌面式）：双指捏合进入，双指张开或点击空白处退出。
+     * 退出时清空已选图标。
+     */
+    fun setMultiSelectMode(isMultiSelectMode: Boolean) {
+        _isMultiSelectMode.update {
+            isMultiSelectMode
+        }
+
+        if (!isMultiSelectMode) {
+            clearSelectedGridItemIds()
         }
     }
 
@@ -1203,9 +1256,25 @@ internal class HomeViewModel @Inject constructor(
 
         lastMoveGridItemArgs = null
 
-        val selectedGridItemIds = _selectedGridItemIds.value
+        // 只有整组搬运生效时才带上多选图标；多选模式下拖动未选中图标时单独移动。
+        val isBatchMove = isBatchMoveActive
+
+        val selectedGridItemIds = if (isBatchMove) {
+            _selectedGridItemIds.value
+        } else {
+            emptyList()
+        }
 
         clearSelectedGridItemIds()
+
+        if (isBatchMove) {
+            isBatchMoveActive = false
+
+            // 整组搬运完成，多选模式随之结束。
+            _isMultiSelectMode.update {
+                false
+            }
+        }
 
         viewModelScope.launch {
             moveGridItemJob?.cancelAndJoin()

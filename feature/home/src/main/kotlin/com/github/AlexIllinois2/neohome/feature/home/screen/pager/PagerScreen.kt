@@ -42,6 +42,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -90,6 +91,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -113,7 +115,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.github.AlexIllinois2.neohome.designsystem.icon.EblanLauncherIcons
 import com.github.AlexIllinois2.neohome.domain.grid.getDockHeight
-import com.github.AlexIllinois2.neohome.domain.grid.getGridItemByCoordinates
 import com.github.AlexIllinois2.neohome.domain.grid.getPageIndicatorHeight
 import com.github.AlexIllinois2.neohome.domain.model.application.EblanApplicationInfo
 import com.github.AlexIllinois2.neohome.domain.model.application.EblanApplicationInfoGroup
@@ -201,6 +202,12 @@ private const val PAGING_SOFT_FLING_OFFSET_THRESHOLD = 0.06f
 // 拖动图标到屏幕顶部的卸载区高度（dp），松手即进入系统卸载流程。
 private const val UNINSTALL_ZONE_HEIGHT_DP = 64
 
+// 双指捏合（进入多选）与双指张开（退出多选）的缩放阈值：两指间距相对第二指
+// 按下时刻收缩/张开超过该比例、且绝对位移超过 touchSlop 才触发，避免误触。
+private const val PINCH_IN_FACTOR = 0.75f
+
+private const val PINCH_OUT_FACTOR = 1.35f
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun PagerScreen(
@@ -244,6 +251,7 @@ internal fun PagerScreen(
     gridItemSource: GridItemSource?,
     isVisibleOverlay: Boolean,
     selectedGridItemIds: List<String>,
+    isMultiSelectMode: Boolean,
     // Layout
     paddingValues: PaddingValues,
     modifier: Modifier = Modifier,
@@ -265,6 +273,7 @@ internal fun PagerScreen(
     onUpdateGridItemsAfterMove: (MoveGridItemResult) -> Unit,
     onUninstallGridItem: (GridItem) -> Unit,
     onToggleGridItemSelected: (String) -> Unit,
+    onSetMultiSelectMode: (Boolean) -> Unit,
     onEditGridItem: (String) -> Unit,
     onMoveGridItem: (
         movingGridItem: GridItem,
@@ -485,14 +494,6 @@ internal fun PagerScreen(
     val currentMoveGridItemResult = rememberUpdatedState(moveGridItemResult)
     val hasFolderGridItemEntries = rememberUpdatedState(folderGridItemEntries.isNotEmpty())
 
-    // 多选点选的命中测试需要在事件循环里读取的实时值。
-    val currentGridItemsByPage = rememberUpdatedState(gridItemsByPage)
-    val currentLayoutDirection = rememberUpdatedState(layoutDirection)
-    val currentLeftPadding = rememberUpdatedState(leftPadding)
-    val currentTopPadding = rememberUpdatedState(topPadding)
-    val currentSafeDrawingWidth = rememberUpdatedState(safeDrawingWidth)
-    val currentGridHeight = rememberUpdatedState(gridHeight)
-    val currentOnToggleGridItemSelected = rememberUpdatedState(onToggleGridItemSelected)
     var sharedTransitionLayoutCoordinates by remember {
         mutableStateOf<LayoutCoordinates?>(null)
     }
@@ -609,6 +610,28 @@ internal fun PagerScreen(
             pagerScreenState.showWidgetScreen ||
             pagerScreenState.showShortcutConfigScreen ||
             pagerScreenState.eblanApplicationInfoGroup != null
+
+    // 双指捏合手势需要在事件循环里实时读取的实时值。
+    val currentIsMultiSelectMode = rememberUpdatedState(isMultiSelectMode)
+    val currentOnSetMultiSelectMode = rememberUpdatedState(onSetMultiSelectMode)
+
+    // 只有桌面完全空闲（无拖拽、无弹窗、无文件夹、无搜索/小部件/调整大小等覆盖层）
+    // 时，双指捏合才会进入/退出多选模式。
+    val isHomeIdle =
+        !isVisibleOverlay &&
+            !pagerScreenState.isDragging &&
+            !isResizing &&
+            !isVisibleGridItemMenu &&
+            !isVisibleFolderGridItemMenu &&
+            !isVisibleSettingsMenu &&
+            !isVisibleFolderGridItems &&
+            !isVisibleFolderEblanApplicationInfos &&
+            !pagerScreenState.showWidgetScreen &&
+            !pagerScreenState.showShortcutConfigScreen &&
+            !pagerScreenState.showSearch &&
+            pagerScreenState.eblanApplicationInfoGroup == null
+
+    val currentIsHomeIdle = rememberUpdatedState(isHomeIdle)
 
     val statusBarNotifications by produceStatusBarNotificationsState()
 
@@ -1018,6 +1041,11 @@ internal fun PagerScreen(
         )
     }
 
+    // 多选模式下按返回键退出多选（后注册的 enabled BackHandler 优先）。
+    BackHandler(enabled = isMultiSelectMode) {
+        onSetMultiSelectMode(false)
+    }
+
     SharedTransitionLayout(
         modifier = modifier
             .fillMaxSize()
@@ -1059,9 +1087,6 @@ internal fun PagerScreen(
                 // “正在拖动的手指”抢走或被跳过，表现为翻页失效。
                 var pagingPointerId: PointerId? = null
 
-                // 翻页手指的按下位置：抬起时位移小于 touchSlop 视为轻点（多选点选）而非翻页。
-                var tapDownOffset: Offset? = null
-
                 // 待应用的滚动增量与当前滚动任务。
                 // 旧实现每来一个事件就 launch 一个 scroll(UserInput) 协程，而同优先级的
                 // 新协程会取消上一个尚未执行的协程，手指滑得越快丢的增量越多，
@@ -1084,7 +1109,6 @@ internal fun PagerScreen(
 
                         if (!isPagingAllowed) {
                             pagingPointerId = null
-                            tapDownOffset = null
 
                             continue
                         }
@@ -1098,7 +1122,6 @@ internal fun PagerScreen(
 
                             if (downChange != null) {
                                 pagingPointerId = downChange.id
-                                tapDownOffset = downChange.position
                                 velocitySamples.clear()
                             }
                         }
@@ -1110,44 +1133,7 @@ internal fun PagerScreen(
                         } ?: continue
 
                         if (!pagingChange.pressed) {
-                            val downOffset = tapDownOffset
                             pagingPointerId = null
-                            tapDownOffset = null
-
-                            // 第二根手指轻点（几乎未移动）→ 点选/取消点选图标，不触发翻页。
-                            if (downOffset != null &&
-                                (pagingChange.position - downOffset).getDistance() <
-                                viewConfiguration.touchSlop
-                            ) {
-                                val tappedGridItem = getGridItemByCoordinates(
-                                    id = currentMoveGridItemResult.value?.movingGridItem?.id ?: "",
-                                    gridItems = currentGridItemsByPage.value[gridHorizontalPagerState.currentPage].orEmpty(),
-                                    columns = homeSettings.columns,
-                                    rows = homeSettings.rows,
-                                    x = when (currentLayoutDirection.value) {
-                                        LayoutDirection.Rtl -> currentSafeDrawingWidth.value -
-                                            (pagingChange.position.x.roundToInt() - currentLeftPadding.value)
-
-                                        else -> pagingChange.position.x.roundToInt() - currentLeftPadding.value
-                                    },
-                                    y = pagingChange.position.y.roundToInt() - currentTopPadding.value,
-                                    gridWidth = currentSafeDrawingWidth.value,
-                                    gridHeight = currentGridHeight.value,
-                                )
-
-                                val tappedData = tappedGridItem?.data as? GridItemData.ApplicationInfo
-
-                                // 只有 1x1、顶层（不在文件夹里）的应用图标可以加入多选。
-                                if (tappedData != null &&
-                                    tappedData.folderId == null &&
-                                    tappedGridItem.columnSpan == 1 &&
-                                    tappedGridItem.rowSpan == 1
-                                ) {
-                                    currentOnToggleGridItemSelected.value(tappedGridItem.id)
-                                }
-
-                                continue
-                            }
 
                             // 抬起事件里的最终位置也补进采样（可能与最后一次移动事件位置不同），
                             // 但位置没变就不加，避免抬手前的静止把估算速度稀释成 0。
@@ -1260,6 +1246,112 @@ internal fun PagerScreen(
                     }
                 }
             }
+            .pointerInput(pagerScreenState) {
+                // 小米桌面式多选：桌面空闲时双指捏合进入多选模式，双指张开退出。
+                // 只以 pagerScreenState 为 key 长驻作用域，多选模式等状态在事件循环里
+                // 实时读取；监听在 Initial pass，并在捏合期间吞掉事件，防止桌面同时翻页。
+                awaitEachGesture {
+                    var firstPointerId: PointerId? = null
+                    var secondPointerId: PointerId? = null
+
+                    // 第二指按下时两指的间距，以及本次手势中的最小/最大间距。
+                    var initialDistance = 0f
+                    var minDistance = Float.MAX_VALUE
+                    var maxDistance = 0f
+
+                    // 本次双指触控是否被当作捏合处理（仅桌面空闲时处理）。
+                    var isWatchingPinch = false
+
+                    // 本次手势已触发过进入/退出，之后不再重复触发。
+                    var isHandled = false
+
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+
+                        val pressedChanges = event.changes.filter { it.pressed }
+
+                        if (pressedChanges.isEmpty()) break
+
+                        if (firstPointerId == null) {
+                            firstPointerId = pressedChanges.first().id
+
+                            continue
+                        }
+
+                        if (secondPointerId == null) {
+                            val secondDown = pressedChanges.firstOrNull { currentChange ->
+                                currentChange.id != firstPointerId
+                            } ?: continue
+
+                            secondPointerId = secondDown.id
+
+                            val firstChange = event.changes.first { it.id == firstPointerId }
+
+                            initialDistance =
+                                (firstChange.position - secondDown.position).getDistance()
+
+                            // 桌面空闲时才把双指触控视为捏合手势。
+                            if (initialDistance > 0f && currentIsHomeIdle.value) {
+                                isWatchingPinch = true
+                            }
+
+                            continue
+                        }
+
+                        if (!isWatchingPinch) continue
+
+                        // 吞掉双指事件，防止桌面 Pager 同时响应横向滚动。
+                        event.changes.forEach { currentChange ->
+                            currentChange.consume()
+                        }
+
+                        if (isHandled) continue
+
+                        val firstChange = event.changes.firstOrNull { it.id == firstPointerId }
+                        val secondChange = event.changes.firstOrNull { it.id == secondPointerId }
+
+                        // 任一参与捏合的手指抬起即结束判定。
+                        if (firstChange == null ||
+                            secondChange == null ||
+                            !firstChange.pressed ||
+                            !secondChange.pressed
+                        ) {
+                            break
+                        }
+
+                        val distance =
+                            (firstChange.position - secondChange.position).getDistance()
+
+                        if (distance < minDistance) {
+                            minDistance = distance
+                        }
+
+                        if (distance > maxDistance) {
+                            maxDistance = distance
+                        }
+
+                        val hasPinchIn = minDistance < initialDistance * PINCH_IN_FACTOR &&
+                            initialDistance - minDistance > viewConfiguration.touchSlop
+
+                        val hasPinchOut = maxDistance > initialDistance * PINCH_OUT_FACTOR &&
+                            maxDistance - initialDistance > viewConfiguration.touchSlop
+
+                        when {
+                            hasPinchIn && !currentIsMultiSelectMode.value -> {
+                                isHandled = true
+
+                                currentOnSetMultiSelectMode.value(true)
+                            }
+
+                            hasPinchOut && currentIsMultiSelectMode.value -> {
+                                isHandled = true
+
+                                currentOnSetMultiSelectMode.value(false)
+                            }
+                        }
+                    }
+                }
+            }
             .dragAndDropTarget(
                 shouldStartDragAndDrop = { currentDragAndDropEvent ->
                     currentDragAndDropEvent.mimeTypes().contains(ClipDescription.MIMETYPE_TEXT_PLAIN)
@@ -1294,6 +1386,12 @@ internal fun PagerScreen(
                         },
                         onLongPress = { currentOffset ->
                             pagerScreenState.showSettingsMenu(currentOffset)
+                        },
+                        onTap = {
+                            // 多选模式下点击空白处退出（图标自身的点击已被消费，不会到这里）。
+                            if (currentIsMultiSelectMode.value) {
+                                currentOnSetMultiSelectMode.value(false)
+                            }
                         },
                     )
                 },
@@ -1397,6 +1495,7 @@ internal fun PagerScreen(
                                 showGridItemMenu = pagerScreenState.showGridItemMenu,
                                 isMultiSelected = currentGridItem.id in selectedGridItemIds,
                                 hasSelectedGridItems = selectedGridItemIds.isNotEmpty(),
+                                isMultiSelectMode = isMultiSelectMode,
                                 folderGridItems = currentFolderPopup?.folderGridItems,
                                 previewFolderGridItems = currentFolderPopup?.previewFolderGridItems,
                                 // Callbacks
@@ -1427,6 +1526,7 @@ internal fun PagerScreen(
                                     )
                                 },
                                 onTapFolderGridItem = onUpsertFolderGridItemEntry,
+                                onToggleGridItemSelected = onToggleGridItemSelected,
                                 onDragGridItem = pagerScreenState::dragGridItem,
                             )
                         },
@@ -1465,6 +1565,21 @@ internal fun PagerScreen(
                 if (isVisibleUninstallTarget) {
                     UninstallTarget(
                         isHighlighted = isDragOnUninstallZone,
+                        textColor = getTextColor(
+                            // Text Colors
+                            textColor = textColor,
+                            customTextColor = homeSettings.gridItemSettings.customTextColor,
+                        ),
+                        // Modifier
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 12.dp),
+                    )
+                }
+
+                if (isMultiSelectMode && !isVisibleOverlay && !pagerScreenState.isDragging) {
+                    MultiSelectHint(
+                        selectedCount = selectedGridItemIds.size,
                         textColor = getTextColor(
                             // Text Colors
                             textColor = textColor,
@@ -1623,6 +1738,7 @@ internal fun PagerScreen(
                                     showGridItemMenu = pagerScreenState.showGridItemMenu,
                                     isMultiSelected = currentDockGridItem.id in selectedGridItemIds,
                                     hasSelectedGridItems = selectedGridItemIds.isNotEmpty(),
+                                    isMultiSelectMode = isMultiSelectMode,
                                     folderGridItems = currentFolderPopup?.folderGridItems,
                                     previewFolderGridItems = currentFolderPopup?.previewFolderGridItems,
                                     // Callbacks
@@ -1653,6 +1769,7 @@ internal fun PagerScreen(
                                         )
                                     },
                                     onTapFolderGridItem = onUpsertFolderGridItemEntry,
+                                    onToggleGridItemSelected = onToggleGridItemSelected,
                                     onDragGridItem = pagerScreenState::dragGridItem,
                                 )
                             },
@@ -2459,4 +2576,22 @@ private fun UninstallTarget(
             style = MaterialTheme.typography.labelLarge,
         )
     }
+}
+
+/** 多选模式提示：显示已选图标数量与退出方式。 */
+@Composable
+private fun MultiSelectHint(
+    selectedCount: Int,
+    textColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        modifier = modifier
+            .clip(RoundedCornerShape(percent = 50))
+            .background(color = textColor.copy(alpha = 0.12f))
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        text = stringResource(R.string.multi_select_hint, selectedCount),
+        color = textColor,
+        style = MaterialTheme.typography.labelLarge,
+    )
 }

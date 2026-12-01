@@ -40,6 +40,13 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+
+            // AGP 在 release 没有签名配置时不会生成 installRelease 任务（未签名 APK 无法安装）。
+            // 本地用 debug 密钥签名以便直接安装 release 变体；CI 中的正式签名由 Release
+            // workflow（r0adkll/sign-android-release）完成，通过 CI 环境变量跳过本地签名。
+            if (System.getenv("CI") == null) {
+                signingConfig = signingConfigs.getByName("debug")
+            }
         }
     }
 }

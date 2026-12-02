@@ -38,15 +38,18 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,6 +64,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1591,6 +1595,7 @@ internal fun PagerScreen(
                 pageIndicatorType = homeSettings.pageIndicatorType,
                 // Scroll Behavior
                 infiniteScroll = homeSettings.infiniteScroll,
+                enabled = !isVisibleOverlay,
                 // Layout
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1600,7 +1605,17 @@ internal fun PagerScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(dockHeight),
+                    .height(dockHeight)
+                    // dock 区域也在主 pager 手势链路之外，加一个共享同一
+                    // gridHorizontalPagerState 的 scrollable，让 dock 栏图标上方
+                    // 的空白 padding 区域也能左右滑动切换桌面页。
+                    .scrollable(
+                        state = gridHorizontalPagerState,
+                        orientation = Orientation.Horizontal,
+                        reverseDirection = true,
+                        flingBehavior = PagerDefaults.flingBehavior(gridHorizontalPagerState),
+                        enabled = !isVisibleOverlay,
+                    ),
             ) {
                 Box(
                     modifier = Modifier
@@ -2370,7 +2385,7 @@ private fun SyncDataEffect(
     }
 }
 
-@OptIn(FlowPreview::class)
+@OptIn(ExperimentalFoundationApi::class, FlowPreview::class)
 @Composable
 private fun GridPagerIndicator(
     // Pager State
@@ -2381,6 +2396,7 @@ private fun GridPagerIndicator(
     pageIndicatorType: PageIndicatorType,
     // Scroll Behavior
     infiniteScroll: Boolean,
+    enabled: Boolean,
     // Layout
     modifier: Modifier = Modifier,
 ) {
@@ -2396,7 +2412,18 @@ private fun GridPagerIndicator(
     }
 
     Box(
-        modifier = modifier,
+        // 指示器区域在 pager 之外，水平手势默认不会被 pager 消费。挂一个共享同一
+        // PagerState 的 scrollable，让在指示器区域左右滑动也能切换桌面页；
+        // flingBehavior 复用 PagerDefaults 的 snap 逻辑，松手后行为与在 pager 上
+        // 滑动一致。
+        modifier = modifier
+            .scrollable(
+                state = gridHorizontalPagerState,
+                orientation = Orientation.Horizontal,
+                reverseDirection = true,
+                flingBehavior = PagerDefaults.flingBehavior(gridHorizontalPagerState),
+                enabled = enabled,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         if (isScrollInProgress) {

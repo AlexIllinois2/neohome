@@ -17,10 +17,15 @@
  */
 package com.github.AlexIllinois2.neohome.activity.main
 
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Display
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -35,6 +40,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -124,6 +130,10 @@ class MainActivity : AppCompatActivity() {
 
     private var configureResultCode by mutableStateOf<Int?>(null)
 
+    private companion object {
+        const val ROTATION_REAPPLY_DELAY_MS = 300L
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -204,6 +214,8 @@ class MainActivity : AppCompatActivity() {
                     theme = theme,
                 )
 
+                val context = LocalContext.current
+
                 DisposableEffect(isLightSystemBars) {
                     fun applySystemBars() {
                         when (val isLight = isLightSystemBars) {
@@ -245,7 +257,51 @@ class MainActivity : AppCompatActivity() {
 
                     lifecycle.addObserver(lifecycleObserver)
 
+                    // 180° 旋转（竖屏 ↔ 倒立竖屏）不会触发 Activity 重建，也不触发
+                    // ON_RESUME，但系统在旋转过程中可能重置窗口的系统栏外观，导致
+                    // 状态栏图标 / 传统导航栏透明度失效。监听 Display 旋转变化，
+                    // 旋转后重新申明；立即申明一次之外再延迟补申明一次，覆盖系统
+                    // 在旋转完成后才重置外观的时序。
+                    val mainHandler = Handler(Looper.getMainLooper())
+
+                    val displayManager =
+                        context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+
+                    var lastRotation = displayManager.getDisplay(
+                        Display.DEFAULT_DISPLAY,
+                    )?.rotation
+
+                    val displayListener = object : DisplayManager.DisplayListener {
+                        override fun onDisplayChanged(displayId: Int) {
+                            val rotation = displayManager.getDisplay(displayId)?.rotation
+
+                            if (rotation != null && rotation != lastRotation) {
+                                lastRotation = rotation
+
+                                applySystemBars()
+
+                                mainHandler.postDelayed(
+                                    {
+                                        applySystemBars()
+                                    },
+                                    ROTATION_REAPPLY_DELAY_MS,
+                                )
+                            }
+                        }
+
+                        override fun onDisplayAdded(displayId: Int) {}
+
+                        override fun onDisplayRemoved(displayId: Int) {}
+                    }
+
+                    displayManager.registerDisplayListener(
+                        displayListener,
+                        mainHandler,
+                    )
+
                     onDispose {
+                        mainHandler.removeCallbacksAndMessages(null)
+                        displayManager.unregisterDisplayListener(displayListener)
                         lifecycle.removeObserver(lifecycleObserver)
                     }
                 }

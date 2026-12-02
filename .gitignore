@@ -1,8 +1,8 @@
 *.iml
 .gradle
-/.kotlin
+/.kotlin/
 /local.properties
-/.workbuddy
+/.workbuddy/
 .idea/androidTestResultsUserPreferences.xml
 /.idea/caches
 /.idea/libraries

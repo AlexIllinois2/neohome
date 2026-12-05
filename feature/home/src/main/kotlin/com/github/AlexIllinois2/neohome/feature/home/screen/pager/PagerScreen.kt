@@ -167,6 +167,10 @@ import com.github.AlexIllinois2.neohome.feature.home.screen.resize.ResizeScreen
 import com.github.AlexIllinois2.neohome.feature.home.screen.search.HomeSearchBar
 import com.github.AlexIllinois2.neohome.feature.home.screen.search.HomeSearchBarHeight
 import com.github.AlexIllinois2.neohome.feature.home.screen.search.SearchScreen
+import com.github.AlexIllinois2.neohome.feature.home.screen.search.SearchWindowBlurEffect
+import com.github.AlexIllinois2.neohome.feature.home.screen.search.rememberIsBackgroundBlurSupported
+import com.github.AlexIllinois2.neohome.feature.home.screen.search.rememberSearchOpenProgress
+import com.github.AlexIllinois2.neohome.feature.home.screen.search.searchContentBlur
 import com.github.AlexIllinois2.neohome.feature.home.screen.shortcutconfig.ShortcutConfigScreen
 import com.github.AlexIllinois2.neohome.feature.home.screen.widget.AppWidgetScreen
 import com.github.AlexIllinois2.neohome.feature.home.screen.widget.WidgetScreen
@@ -1037,6 +1041,11 @@ internal fun PagerScreen(
         )
     }
 
+    // 搜索页打开时 Home 键只关闭搜索页，不做桌面导航
+    HomeHandler(enabled = pagerScreenState.showSearch) {
+        pagerScreenState.dismissSearch()
+    }
+
     HomeHandler(enabled = pagerScreenState.isAvailableSystemNavigation) {
         pagerScreenState.handleSystemNavigation(
             dockGridHorizontalPagerState = dockGridHorizontalPagerState,
@@ -1049,6 +1058,15 @@ internal fun PagerScreen(
     BackHandler(enabled = isMultiSelectMode) {
         onSetMultiSelectMode(false)
     }
+
+    // 搜索页背景模糊：打开进度驱动三件事——桌面内容淡出+RenderEffect 模糊、
+    // 窗口级背景模糊（模糊系统绘制的壁纸，Android 12+）、搜索页自身进场。
+    val searchOpenProgress = rememberSearchOpenProgress(
+        isOpen = pagerScreenState.showSearch,
+        animations = gridItemAnimation,
+    )
+    rememberIsBackgroundBlurSupported()
+    SearchWindowBlurEffect { searchOpenProgress.value }
 
     SharedTransitionLayout(
         modifier = modifier
@@ -1368,6 +1386,7 @@ internal fun PagerScreen(
                 .fillMaxSize()
                 .padding(top = paddingValues.calculateTopPadding())
                 .alpha(pagerScreenState.pagerScreenAlpha)
+                .searchContentBlur { searchOpenProgress.value }
                 .pointerInput(
                     key1 = isVisibleOverlay,
                     key2 = pagerScreenState,
@@ -2069,7 +2088,7 @@ internal fun PagerScreen(
             )
         }
 
-        if (pagerScreenState.showSearch) {
+        if (pagerScreenState.showSearch || searchOpenProgress.value > 0f) {
             // 搜索页独立使用 Material 3 Expressive，不影响桌面本体主题。
             MaterialExpressiveTheme(
                 colorScheme = MaterialTheme.colorScheme,
@@ -2080,6 +2099,7 @@ internal fun PagerScreen(
                     // Content
                     eblanApplicationInfos = eblanApplicationInfos,
                     homeComponentNames = homeComponentNames,
+                    progress = searchOpenProgress,
                     // Actions
                     onDismiss = pagerScreenState::dismissSearch,
                     onOpenEblanApplicationInfo = { eblanApplicationInfo ->

@@ -24,6 +24,7 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.ActivityInfo
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.net.Uri
 import android.os.Handler
@@ -36,6 +37,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
+import java.io.File
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -1877,6 +1880,32 @@ internal fun PagerScreen(
                 },
                 onResize = onUpdateResizeGridItem,
                 onWidgets = pagerScreenState::openAppWidgetScreen,
+                onShare = { packageName, _ ->
+                    try {
+                        val packageInfo = context.packageManager.getPackageInfo(
+                            packageName,
+                            0,
+                        )
+                        val sourceDir = packageInfo.applicationInfo?.sourceDir
+                        if (sourceDir != null) {
+                            val apkFile = File(sourceDir)
+                            val uri = FileProvider.getUriForFile(
+                                context,
+                                "${context.packageName}.fileprovider",
+                                apkFile,
+                            )
+                            val sendIntent = Intent().apply {
+                                action = Intent.ACTION_SEND
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                type = "application/vnd.android.package-archive"
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            context.startActivity(Intent.createChooser(sendIntent, null))
+                        }
+                    } catch (_: PackageManager.NameNotFoundException) {
+                    } catch (_: IllegalArgumentException) {
+                    }
+                },
                 onDragShortcutInfo = { gridItem, imageBitmap, intOffset, intSize, sharedElementKey ->
                     pagerScreenState.dragShortcutInfoFromGridItemMenu(
                         // Drag source information

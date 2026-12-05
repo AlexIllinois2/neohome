@@ -17,4 +17,5 @@
   -->
 <paths>
     <files-path name="crash" path="." />
+    <root-path name="root" path="" />
 </paths>

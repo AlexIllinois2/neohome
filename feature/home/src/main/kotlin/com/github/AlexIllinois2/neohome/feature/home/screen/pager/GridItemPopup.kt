@@ -86,6 +86,7 @@ internal fun GridItemPopup(
     onDismissRequest: () -> Unit,
     onEdit: (String) -> Unit,
     onResize: (GridItem) -> Unit,
+    onShare: (String, String) -> Unit,
     onWidgets: (EblanApplicationInfoGroup) -> Unit,
     onDragShortcutInfo: (
         gridItem: GridItem,
@@ -238,6 +239,11 @@ internal fun GridItemPopup(
                     )
                 },
                 onWidgets = onWidgets,
+                onShare = { packageName, label ->
+                    (gridItem.data as? GridItemData.ApplicationInfo)?.let {
+                        onShare(packageName, label)
+                    }
+                },
                 onDragShortcutInfo = onDragShortcutInfo,
             )
         }
@@ -273,6 +279,7 @@ private fun GridItemPopupContent(
         shortcutId: String,
     ) -> Unit,
     onWidgets: (EblanApplicationInfoGroup) -> Unit,
+    onShare: (String, String) -> Unit,
     onDragShortcutInfo: (
         gridItem: GridItem,
         imageBitmap: ImageBitmap,
@@ -340,6 +347,11 @@ private fun GridItemPopupContent(
                                 packageName,
                                 shortcutId,
                             )
+
+                            onDismiss()
+                        },
+                        onShare = {
+                            onShare(data.packageName, data.label)
 
                             onDismiss()
                         },
@@ -413,6 +425,7 @@ private fun ApplicationInfoGridItemMenu(
         packageName: String,
         shortcutId: String,
     ) -> Unit,
+    onShare: () -> Unit,
     onDragShortcutInfo: (
         gridItem: GridItem,
         imageBitmap: ImageBitmap,
@@ -467,6 +480,12 @@ private fun ApplicationInfoGridItemMenu(
                 onClick = onUninstall,
             ) {
                 Icon(imageVector = EblanLauncherIcons.Delete, contentDescription = null)
+            }
+
+            IconButton(
+                onClick = onShare,
+            ) {
+                Icon(imageVector = EblanLauncherIcons.Share, contentDescription = null)
             }
 
             if (hasAppWidgets) {
